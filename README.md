@@ -12,6 +12,10 @@ A browser-based tool that automatically decodes classical ciphers. Paste in the 
 
 Results are scored on English letter patterns, split into words, and given a confidence rating based on how much of the text lands in known words.
 
+## Word forming and formatting
+
+Decoded letters are split into words using a dictionary of about 120,000 English words, plus a boost for very common words. Names found in the dictionary are capitalised, and the first word and "I" are too. Anything unrecognised is shown underlined. Add names the dictionary lacks under **Extra words** (comma-separated, capitalise to keep the capital) and press **Apply words**; they are remembered in your browser.
+
 ## Known key mode
 
 If you already know the key, open **I already know the key**. Enter the key (for example `85723146`), choose which block to reverse in each group, and decrypt or encrypt.
