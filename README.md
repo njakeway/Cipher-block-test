@@ -14,7 +14,7 @@ Results are scored on English letter patterns, split into words, and given a con
 
 ## Word forming and formatting
 
-Decoded letters are split into words using a dictionary of about 120,000 English words, plus a boost for very common words. Names found in the dictionary are capitalised, and the first word and "I" are too. Anything unrecognised is shown underlined. Add names the dictionary lacks under **Extra words** (comma-separated, capitalise to keep the capital) and press **Apply words**; they are remembered in your browser.
+Decoded letters are split into words using a dictionary of about 120,000 English words, plus a boost for very common words. Names found in the dictionary are capitalised, and the first word and "I" are too. Contractions are restored from the letters ("dont" becomes "don't", "couldnt" becomes "couldn't"), and a lone "s" after a word is attached as a plural. Anything unrecognised is shown underlined, and repeated letter groups that look like names are offered as one-click suggestions. The output box is editable, so you can tidy any remaining words by hand. Add names the dictionary lacks under **Extra words** (comma-separated, capitalise to keep the capital) and press **Apply words**; they are remembered in your browser.
 
 ## Known key mode
 
