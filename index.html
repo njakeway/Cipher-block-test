@@ -49,6 +49,7 @@ input.f[type=number]{width:4em}
 <div class="row">
 <label>Search depth <select id="eff"><option value="4">Quick</option><option value="8" selected>Standard</option><option value="20">Thorough</option></select></label>
 <label>Widest grid to search <input id="mw" type="range" min="6" max="30" value="16"> <span id="mwv">16</span></label>
+<label><input type="checkbox" id="pc" checked> Add punctuation (best guess)</label>
 <button id="go">Decode</button>
 </div>
 <div class="row"><label>Extra words <input class="f" id="cw" size="40" placeholder="Rallis, Syros, Piraeus, Marseille"></label><button class="ghost" id="aw">Apply words</button></div>
@@ -89,7 +90,28 @@ const found=[];for(let L=12;L>=5;L--){const cnt=new Map();for(let i=0;i+L<=n;i++
 for(const[x,a]of cnt)if(a.length>=2&&a.some(i=>{let o=0;for(let j=0;j<L;j++)o+=odd[i+j];return o>=3}))found.push({x,c:a.length})}
 found.sort((a,b)=>b.c*b.x.length-a.c*a.x.length);const pick=[];
 for(const f of found){if(pick.some(g=>g.x.includes(f.x)||f.x.includes(g.x)))continue;pick.push(f);if(pick.length>=6)break}return pick}
-function fmt(t0){const t=[];for(const q of t0){const pv=t[t.length-1];if(!q[1]&&q[0]==='S'&&pv&&pv[1]&&pv[0].length>2)pv[0]+='S';else t.push([q[0],q[1]])}let first=true,h='',p='';for(const[x,w]of t){if(w){let y=CONTR[x]||x.toLowerCase();if(y==='i')y='I';else if(!CONTR[x]&&(PROP.has(x)||PROPC.has(x)))y=y[0].toUpperCase()+y.slice(1);if(first)y=y[0].toUpperCase()+y.slice(1);h+=y+' ';p+=y+' '}else{const y=x.toLowerCase();h+='<span class="unk">'+y+'</span> ';p+=y+' '}first=false}return[h.trim(),p.trim()]}
+const NOEND=new Set('the a an of to in on at for with by from and or but that which who whom whose as if is are was were be been am has have had will would can could may might shall should my your his her its our their this these those not no than so nor yet both either neither such very more most some any each every many much how what when where why whether while though although because since until unless into onto upon about over under between through during without within after before above below around against toward towards per via me him them us you it see know ask asked tell told say said think thought wonder decide decided mean means hope wish wait'.split(' '));
+const STR=new Set('i im ive he she we they there please however meanwhile since when if one after before'.split(' '));
+const SUBS=new Set('when if since though although because while whereas'.split(' '));
+const PR=new Set('i im ive he she we they there'.split(' '));
+const SOFF=['with sincere regards','with kind regards','with best wishes','with regards','yours sincerely','yours faithfully','yours truly','best wishes','kind regards','sincerely'].map(s=>s.split(' '));
+function punct(it){const n=it.length,L=i=>it[i]?it[i].k:'';let st=0,pw=0,ps=0,end=n;
+const isQ=s=>['what','why','how','who','where'].includes(L(s))||(['do','does','did','can','could','would','will','should','is','are','was','were','have','has'].includes(L(s))&&['i','you','he','she','it','we','they','there','the','this','that','any','anyone'].includes(L(s+1)));
+if(L(0)==='my'&&L(1)==='dear'&&n>3){it[2].a=',';it[2].nl='\n\n';it[3].cap=1;st=3}else if(L(0)==='dear'&&n>2){it[1].a=',';it[1].nl='\n\n';it[2].cap=1;st=2}
+let so=-1,sl=0;for(let i=n-1;i>=Math.max(st+4,n-14)&&so<0;i--)for(const ph of SOFF)if(ph.every((w,j)=>L(i+j)===w)){so=i;sl=ph.length;break}
+if(so>0)end=so;
+let sub=SUBS.has(L(st))?st:-1;
+for(let i=st+1;i<end;i++){const w=L(i),pv=L(i-1),len=i-st;pw++;if(sub>=0&&i-sub>10)sub=-1;
+if(['but','because','though','although','whereas','which'].includes(w)&&len>=3&&!it[i-1].a)it[i-1].a=',';
+else if(w==='and'&&len>=6&&PR.has(L(i+1))&&!it[i-1].a)it[i-1].a=',';
+if(STR.has(w)&&len>=(sub>=0?2:4)&&!NOEND.has(pv)&&!it[i-1].a){if(sub>=0){it[i-1].a=',';sub=-1}else{it[i-1].a=isQ(st)?'?':'.';it[i].cap=1;st=i;ps++;sub=SUBS.has(w)?i:-1;if(ps>=3&&pw>=50){it[i-1].nl='\n\n';ps=0;pw=0}}}
+else if(SUBS.has(w))sub=i}
+const last=it[end-1];if(last&&!last.a)last.a=isQ(st)?'?':'.';
+if(so>0){last.nl='\n\n';it[so].cap=1;const pe=so+sl-1;it[pe].a=',';it[pe].nl='\n'}}
+function fmt(t0,pc){const t=[];for(const q of t0){const pv=t[t.length-1];if(!q[1]&&q[0]==='S'&&pv&&pv[1]&&pv[0].length>2)pv[0]+='S';else t.push([q[0],q[1]])}
+const it=t.map(([x,w])=>{if(!w)return{y:x.toLowerCase(),u:1,k:x.toLowerCase()};let y=CONTR[x]||x.toLowerCase();if(y==='i')y='I';else if(!CONTR[x]&&(PROP.has(x)||PROPC.has(x)))y=y[0].toUpperCase()+y.slice(1);return{y,u:0,k:x.toLowerCase()}});
+if(it.length){it[0].cap=1;if(pc)punct(it)}
+let h='',p='';it.forEach(o=>{let y=o.y;if(o.cap)y=y[0].toUpperCase()+y.slice(1);const a=o.a||'',sp=o.nl||' ';h+=(o.u?'<span class="unk">'+y+'</span>':y)+a+sp;p+=y+a+sp});return[h.trim(),p.trim()]}
 const toS=a=>{let r='';for(let i=0;i<a.length;i+=4000)r+=String.fromCharCode.apply(null,Array.from(a.subarray?a.subarray(i,i+4000):a.slice(i,i+4000),x=>x+65));return r};
 function colDec(c,w,p){const n=c.length,rows=Math.ceil(n/w),r=n%w,o=new Uint8Array(n);let pos=0;for(let k=0;k<w;k++){const col=p[k],L=(r===0||col<r)?rows:rows-1;for(let i=0;i<L;i++)o[i*w+col]=c[pos++]}return o}
 function blkDec(c,k,p,g=1,r=-1){const o=Uint8Array.from(c);for(let b=0,i=0;b+k<=c.length;b+=k,i++){const rv=g>1&&i%g===r;for(let j=0;j<k;j++)o[b+j]=c[b+(rv?k-1-p[j]:p[j])]}return o}
@@ -136,8 +158,8 @@ top.sort((a,b)=>(b.s.cov+b.f*.05)-(a.s.cov+a.f*.05));
 LAST=top;renderTop();
 const b=top[0];st.textContent=b.s.cov<.45?'No confident decode. The best guess is shown, but the cipher may need a method not covered here (for example a general substitution), or a wider grid.':'Done. Underlined text was not recognised. Names can be added under Extra words, then press Apply words.';
 bar.firstElementChild.style.width='100%';go.disabled=false}
-let LAST=null;
-function renderTop(){const top=LAST,res=$('res');res.innerHTML='';top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=fmt(x.s.t);
+let LAST=null;const PC=()=>$('pc').checked;
+function renderTop(){const top=LAST,res=$('res');res.innerHTML='';top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=fmt(x.s.t,PC());
 const el=document.createElement(i?'details':'div');el.className='card'+(i?'':' best');
 const head='<div class="head"><b>'+(i?'':'Best match: ')+x.m+'</b><span class="conf '+cl+'">'+lab+' confidence ('+pc+'% of letters in known words)</span></div><div class="det">'+x.d+'</div>';
 el.innerHTML=(i?'<summary>'+head+'</summary>':head)+'<div class="out" contenteditable="true" spellcheck="false">'+h+'</div><p><button class="ghost">Copy text</button></p>';
@@ -155,7 +177,7 @@ let o;
 if(enc){o=Uint8Array.from(c);for(let b=0,i=0;b+k<=c.length;b+=k,i++){const blk=new Array(k);for(let j=0;j<k;j++)blk[p[j]]=c[b+j];if(g>1&&i%g===r)blk.reverse();for(let j=0;j<k;j++)o[b+j]=blk[j]}}
 else o=blkDec(c,k,p,g,r);
 const s=toS(o);let body,copy;
-if(enc){copy=s.match(/.{1,5}/g).join(' ');body=copy}else{const[h,pl]=fmt(seg(s).t);body=h;copy=pl}
+if(enc){copy=s.match(/.{1,5}/g).join(' ');body=copy}else{const[h,pl]=fmt(seg(s).t,PC());body=h;copy=pl}
 const el=document.createElement('div');el.className='card best';
 el.innerHTML='<div class="head"><b>'+(enc?'Encrypted':'Decrypted')+' with your key</b></div><div class="det">key '+ks+', '+k+'-letter blocks'+(g>1?', reverse block '+(r+1)+' of every '+g:'')+(c.length%k?', last '+c.length%k+' letters left as they were':'')+'</div><div class="out" contenteditable="true" spellcheck="false">'+body+'</div><p><button class="ghost">Copy text</button></p>';
 el.querySelector('button').onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText(copy).then(()=>{e.target.textContent='Copied'})};
@@ -164,6 +186,7 @@ $('dk').onclick=()=>known(false);$('ek').onclick=()=>known(true);
 function setCW(){CUST=new Map();PROPC=new Set();($('cw').value||'').split(/[\s,;]+/).filter(Boolean).forEach(w=>{const u=w.toUpperCase().replace(/[^A-Z]/g,'');if(u){CUST.set(u,1.6);if(/^[A-Z]/.test(w))PROPC.add(u)}})}
 const DEF='Rallis, Syros, Trikoupis, Piraeus, Cassel, Rosvardakis, Marseille, Fournier, Athens, Vandiver, Hartford, Monarch, Technicolor';try{const v=localStorage.getItem('cs-words');$('cw').value=v===null?DEF:v}catch(e){$('cw').value=DEF}
 $('aw').onclick=()=>{try{localStorage.setItem('cs-words',$('cw').value)}catch(e){}setCW();resegment()};setCW();
+$('pc').onchange=()=>{if(LAST)renderTop()};
 $('go').onclick=run;$('mw').oninput=e=>$('mwv').textContent=e.target.value;
 </script>
 </body>
