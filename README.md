@@ -1,0 +1,37 @@
+# Cipher Solver
+
+A browser-based tool that automatically decodes classical ciphers. Paste in the raw code and it ranks the most English-looking results. Everything runs locally in the page; nothing is uploaded.
+
+## What it tests
+
+- Caesar, Atbash, affine and Vigenère (key lengths 2–16), on the text forwards and reversed
+- Rail fence
+- Plain grid transposition (widths up to 150)
+- Keyed columnar transposition (column order found by hill-climbing)
+- Block permutations with optional block reversal, such as "reverse every second block in each group of three"
+
+Results are scored on English letter patterns, split into words, and given a confidence rating based on how much of the text lands in known words.
+
+## Known key mode
+
+If you already know the key, open **I already know the key**. Enter the key (for example `85723146`), choose which block to reverse in each group, and decrypt or encrypt.
+
+The included cipher works like this:
+
+1. Remove spaces and divide the text into blocks of eight letters.
+2. Reverse every second block in each group of three.
+3. Rearrange each block by selecting positions 8, 5, 7, 2, 3, 1, 4, 6.
+4. Join the letters and restore the spaces.
+
+## Host on GitHub Pages
+
+1. Create a new repository and add `index.html`, `README.md` and `LICENSE`.
+2. Open **Settings → Pages**.
+3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, then save.
+4. After a minute the app is live at `https://<your-username>.github.io/<repo-name>/`.
+
+No build step or dependencies. To run it locally, open `index.html` in a browser.
+
+## Limitations
+
+English only. General substitution ciphers are not solved. The built-in word list is small, so names and rare words appear in capitals as unrecognised.
