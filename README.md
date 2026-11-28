@@ -16,6 +16,10 @@ Results are scored on English letter patterns, split into words, and given a con
 
 Decoded letters are split into words using a dictionary of about 120,000 English words, plus a boost for very common words. Names found in the dictionary are capitalised, and the first word and "I" are too. Contractions are restored from the letters ("dont" becomes "don't", "couldnt" becomes "couldn't"), and a lone "s" after a word is attached as a plural. An optional rule-based pass then guesses punctuation (greeting and sign-off, sentence breaks before words like "I" and "he", commas before "but" and after opening clauses, question marks, paragraphs). It is a best guess and can be switched off. Anything unrecognised is shown underlined, and repeated letter groups that look like names are offered as one-click suggestions. The output box is editable, so you can tidy any remaining words by hand. Add names the dictionary lacks under **Extra words** (comma-separated, capitalise to keep the capital) and press **Apply words**; they are remembered in your browser.
 
+## Accuracy notes
+
+The word splitter was tuned against a letter with a known plaintext and now reproduces its word boundaries exactly. It also builds -ed, -ing, -ly, plural and prefixed forms from base words, restores possessives for names ("Hartford's"), and capitalises titles before names ("Miss Hartford"). Remaining errors are mostly genuine ambiguities (for example "the rest and" versus "there stand") or names the dictionary lacks, which you can add under Extra words.
+
 ## Known key mode
 
 If you already know the key, open **I already know the key**. Enter the key (for example `85723146`), choose which block to reverse in each group, and decrypt or encrypt.
