@@ -166,7 +166,8 @@ for(let s=0;s<26;s++)add('Caesar shift',tag+'shift '+s,src.map(x=>(x+26-s)%26));
 add('Atbash',tag.trim(),src.map(x=>25-x));
 const inv={1:1,3:9,5:21,7:15,9:3,11:19,15:7,17:23,19:11,21:5,23:17,25:25};
 for(const a in inv)for(let b=0;b<26;b++)add('Affine',tag+'a='+a+', b='+b,src.map(x=>(inv[a]*(x+26-b))%26));
-for(let L=2;L<=16;L++){const[o,k]=vig(src,L);add('Vigenère',tag+'key “'+k+'”',o)}
+for(let st=1;st<26;st++)for(let s0=0;s0<26;s0++)add('Progressive shift',tag+'start shift '+s0+', +'+st+' each letter',src.map((x,i)=>(((x-s0-st*i)%26)+26)%26));
+for(let L=2;L<=40;L++){const[o,k]=vig(src,L);add('Vigenère',tag+'key “'+k+'”',o)}
 for(let r=2;r<=Math.min(40,n>>1);r++)add('Rail fence',tag+r+' rails',rail(src,r));
 }}]);
 jobs.push(['Plain grids',()=>{for(let w=2;w<=Math.min(150,n>>1);w++){const id=[...Array(w).keys()];add('Grid transposition',w+' columns, read down',colDec(c,w,id));add('Grid transposition',w+' columns, right to left',colDec(c,w,id.slice().reverse()))}}]);
@@ -193,7 +194,7 @@ res.appendChild(el)});const sg=top.length&&!top[0].sub?suggest(top[0].text,top[0
 function resegment(){if(!LAST)return;LAST.forEach(x=>x.s=seg(x.text));LAST.sort((a,b)=>(b.s.cov+b.f*.05)-(a.s.cov+a.f*.05));renderTop()}
 const HE=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const ECOL=i=>{let s='';i++;while(i>0){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
-const GK=m=>/^(Caesar|Atbash|Affine)/.test(m)?'shift':m==='Vigenère'?'vig':m==='Block permutation'?'blk':/transposition/.test(m)?'grid':m==='Substitution'?'sub':m==='Rail fence'?'rail':'freq';
+const GK=m=>/^(Caesar|Atbash|Affine)/.test(m)?'shift':m==='Vigenère'?'vig':m==='Progressive shift'?'prog':m==='Block permutation'?'blk':/transposition/.test(m)?'grid':m==='Substitution'?'sub':m==='Rail fence'?'rail':'freq';
 function confOf(x){const c=Math.max(0,Math.min(1,(x.s.cov-.35)/.5));return Math.round(3+96*c*c*(3-2*c))}
 const PYRUN={h:'Where to run it',w:'Use a free online Python editor (Google Colab or Replit, for example) or IDLE, which comes with Python from python.org. Paste each block in, press Run, and change the values as you experiment.'};
 function GD(kind,x){const c=CIPHERC,n=c.length,T=toS(c),q=JSON.stringify(T),d=x?x.d:'',IC='def ic(text):\n    counts = Counter(text)\n    n = len(text)\n    return sum(v*(v-1) for v in counts.values()) / (n*(n-1))';
@@ -248,6 +249,17 @@ excel:w&&n%w===0?[{h:'Set up',w:'Rename Sheet1 to Cipher and paste the ciphertex
 {h:'Experiment',w:'Change the numbers in row 2 to try different column orders. If a few columns look right, move the others around them.'}]:[],
 py:[PYRUN,{h:'Store the ciphertext and cut it into columns',w:'The ciphertext is '+w+' blocks of '+R+' letters; each block is one column of the grid. (This works when the length is a multiple of '+w+'.)',c:'cipher = '+q+'\nw = '+w+'\nrows = len(cipher) // w\ncols = [cipher[i*rows:(i+1)*rows] for i in range(w)]'},
 {h:'Read the grid',w:'order says which block goes in each column. Read across row by row.',c:'order = list(range(w))   # try other orders\nplain = "".join(cols[order[c]][r] for r in range(rows) for c in range(w))\nprint(plain[:100])'}]};
+G.prog={title:'Build a progressive-shift decoder',intro:'Each letter is shifted a little more than the one before it. This tool lets you test a starting shift and a step, and shows how to find the repeat length that gives the pattern away.',
+excel:[{h:'Set up the sheet',w:'Paste the ciphertext into A1. Type the starting shift (0 to 25) in D1 and the amount the shift grows at each letter in D2. Number the letters 1 to '+n+' from A4 down (type 1 and 2, select both, drag down to row '+(n+3)+').'},
+{h:'Pull out each letter',w:'Put this in B4 and fill down.',c:'=MID($A$1,A4,1)'},
+{h:'Work out each letter’s shift',w:'The first letter uses the starting shift. Each later letter adds the step once more. MOD 26 wraps the shift round the alphabet. Put this in C4 and fill down.',c:'=MOD($D$1+$D$2*(A4-1),26)'},
+{h:'Undo the shift',w:'Turn the letter into a number (A is 0), take away its shift, wrap round and turn it back into a letter. Put this in D4 and fill down.',c:'=CHAR(MOD(CODE(B4)-65-C4,26)+65)'},
+{h:'Join the letters',w:'Put this in F1 to read the message.',c:'=TEXTJOIN("",TRUE,D4:D'+(n+3)+')'},
+{h:'Experiment',w:'Try a step of 1 first, then other steps, with every starting shift from 0 to 25. The right pair gives English. If you are unsure where to start, the Python tab shows how the repeat length (26) gives the idea away.'}],
+py:[PYRUN,{h:'Store the ciphertext',w:'Keep the message in a variable.',c:'from collections import Counter\ncipher = '+q+'\n'+IC},
+{h:'Look for the repeat length',w:'Split the text into groups of every pth letter and average their IC. A repeating keyword of length p makes the IC jump at p and its multiples. For a shift that grows steadily, the pattern repeats every 26 letters.',c:'for p in range(2, 31):\n    cols = [cipher[i::p] for i in range(p)]\n    print(p, round(sum(ic(col) for col in cols) / p, 4))'},
+{h:'Write the decoder',w:'Letter number i is shifted by start + step × i places. Undo it letter by letter.',c:'def decrypt(text, start, step):\n    return "".join(chr((ord(ch) - 65 - (start + step * i)) % 26 + 65) for i, ch in enumerate(text))'},
+{h:'Search for English',w:'Try every step and starting shift, and print any attempt with a lot of “THE” in it (random text has almost none).',c:'for step in range(1, 26):\n    for start in range(26):\n        text = decrypt(cipher, start, step)\n        if text.count("THE") > len(text) // 150:\n            print(step, start, text[:60])'}]};
 const raw=RAWT||T,qr=JSON.stringify(raw),Nr=raw.length;
 G.sub={title:'Build a substitution helper',intro:'Every letter was swapped for another, always the same swap. This tool lets you type guesses into a table and see the message update, with unsolved letters left as they are.',
 excel:[{h:'Make the mapping table',w:'In column D, type the letters A to Z from D2 down to D27. Column E is for your guesses: leave it empty to start, then type a letter (such as t) beside each cipher letter you work out.'},
@@ -314,6 +326,7 @@ else if(m==='Substitution'){const ws=RAWT.toUpperCase().match(/[A-Z]+/g)||[],top
 if(o1)M.push({t:'Spaces and punctuation have been kept, so look at word shapes. The commonest one-letter word is “<b>'+o1+'</b>”. In English a one-letter word is almost always A or I.'});
 if(o3)M.push({t:'The commonest three-letter word is “<b>'+o3+'</b>”. Which three-letter word is most common in English? Fill in those three letters everywhere they appear.'});
 M.push({t:'Work from the most common letters (E, T, A, O, I, N) and fill in what you know each time. Short words and apostrophe endings (’S, N’T, ’LL) give you more letters.',bt:1});K='The cipher alphabet A to Z becomes <b>'+num(/becomes ([a-z]+)/,d)+'</b>.'}
+else if(m==='Progressive shift'){const q=/start shift (\d+), \+(\d+)/.exec(d)||[],s0=+q[1],st=+q[2];M=[{t:'A flat IC means more than one alphabet is in use. Take every 2nd letter, every 3rd and so on, and work out the IC of each group. Keep going past 20: it jumps towards 0.066 at <b>26</b>, the length of the alphabet.'+rv,xl:1,bt:1},{t:'If every 26th letter was shifted by the same amount, the shift must be changing in a regular way along the message. Perhaps it goes up by the same amount at every letter, so after 26 letters it has come full circle.'},{t:'The shift goes up by <b>'+st+'</b> at every letter.'},{t:'The first letter was shifted by <b>'+s0+'</b> places (that is the letter <b>'+String.fromCharCode(65+s0)+'</b>).'}];K='Shift the first letter back by '+s0+' and add '+st+' to the shift at each letter. As a repeating 26-letter keyword that is <b>'+Array.from({length:26},(_,i)=>String.fromCharCode(65+(s0+st*i)%26)).join('')+'</b>.'}
 else M=[{t:'No standard cipher fits strongly. Look for repeated letter groups and compare frequencies with English.'}];
 const cr=x.s.t.filter(q=>q[1]).slice(0,4).map(q=>q[0].toLowerCase()).join(' ');
 return H.concat(M,cr?[{t:'The message begins: “<b>'+cr+'</b>…”. Use these words to check your attempt.'}]:[],K?[{t:K}]:[])}
@@ -337,6 +350,8 @@ else if(m==='Vigenère'){const N=4+n,r=[['Keyword (letters)'],['Plaintext',J('D5
 for(let i=0;i<n;i++){const q=i+5;r.push([i+1,{f:'MID('+C0+',A'+q+',1)'},{f:'IF(LEN($B$1)=0,"A",MID($B$1,MOD(A'+q+'-1,LEN($B$1))+1,1))'},{f:'CHAR(MOD(CODE(B'+q+')-CODE(UPPER(C'+q+')),26)+65)'}])}add('Vigenere',r);
 const t=[['Period (try 2 to 10)',3],[],['Letter',1,2,3,4,5,6,7,8,9,10]];
 for(let i=0;i<26;i++){const q=i+4,row=[String.fromCharCode(65+i)];for(let j=1;j<=10;j++){const cl=E(j);row.push({f:'IF('+cl+'$3>$B$1,"",SUMPRODUCT((MOD(ROW(Vigenere!$B$5:$B$'+N+')-ROW(Vigenere!$B$5),$B$1)='+cl+'$3-1)*(Vigenere!$B$5:$B$'+N+'=$A'+q+')))'})}t.push(row)}add('Columns',t)}
+else if(m==='Progressive shift'){const r=[['Starting shift (0 to 25)',0],['Shift added at each letter',1],['Plaintext',J('D6','D'+(5+n))],[],['#','Cipher letter','Shift used','Plain letter']];
+for(let i=0;i<n;i++){const q=i+6;r.push([i+1,{f:'MID('+C0+',A'+q+',1)'},{f:'MOD($B$1+$B$2*(A'+q+'-1),26)'},{f:'CHAR(MOD(CODE(B'+q+')-65-C'+q+',26)+65)'}])}add('Progressive',r)}
 else if(m==='Block permutation'){const k=+num(/(\d+)-letter/,d),nb=Math.floor(n/k),L=E(2+k),r=[['Group size (1 = no reversal)',1],['Reverse block number in each group (0 = none)',0],['Key: the position to pick for each output letter (edit the numbers in row 4)'],['',''],['Plaintext so far',J(L+'7',L+(6+nb))],['Block','Reversed?']];
 r[3]=['','']; for(let j=0;j<k;j++){r[3].push(j+1);r[5].push('Out '+(j+1))}r[5].push('Block plaintext');
 for(let i=0;i<nb;i++){const q=i+7,row=[i+1,{f:'IF(AND($B$1>1,MOD(A'+q+'-1,$B$1)=$B$2-1),1,0)'}];for(let j=0;j<k;j++){const cl=E(2+j);row.push({f:'MID('+C0+',(A'+q+'-1)*'+k+'+IF($B'+q+'=1,'+(k+1)+'-'+cl+'$4,'+cl+'$4),1)'})}row.push(J('C'+q,E(1+k)+q));r.push(row)}add('Blocks',r)}

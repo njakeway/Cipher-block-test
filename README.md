@@ -6,6 +6,7 @@ A browser-based tool that automatically decodes classical ciphers. Paste in the 
 
 - Caesar, Atbash, affine and Vigenère (key lengths 2–16), on the text forwards and reversed
 - Simple substitution (any scrambled alphabet), solved by hill-climbing on word shapes and letter patterns. If the text keeps its spaces and punctuation, the decoded text keeps them too
+- Progressive-shift (Trithemius-style) ciphers, where the shift grows by a fixed step at every letter (equivalent to a 26-letter keyword that walks through the alphabet), and longer Vigenère keywords (up to 40 letters)
 - Rail fence
 - Plain grid transposition (widths up to 150)
 - Keyed columnar transposition (column order found by hill-climbing)
@@ -23,7 +24,9 @@ The word splitter was tuned against a letter with a known plaintext and now repr
 
 ## Student mode and clues
 
-Tick **Student mode** before decoding. The app finds the answer but hides it, then gives clues one at a time (letter count, index of coincidence, which official BOSS tools to use, the type of cipher, its parameters, the first few words and finally the key). After the last clue a **Show answer** button appears.
+Student mode is on by default (untick it for the full answer straight away). It also shows how confident the app is, for example "The app has decoded the message with about 99% confidence" (based on how much of the decoded text forms known English words). The app finds the answer but hides it, then gives clues one at a time (letter count, index of coincidence, which official BOSS tools to use, the type of cipher, its parameters, the first few words and finally the key). After the last clue a **Show answer** button appears.
+
+Clues that mention a tool also offer **Build your own tool**: a step-by-step walkthrough (Excel and Python tabs) for the cipher in question, explaining what each formula or line of code does. The frequency clue offers a guide to building a frequency and IC counter.
 
 Some clues offer an **Excel helper**: a spreadsheet generated for that type of cipher (Caesar/affine, Vigenère with a column-frequency table, block permutation with reversals, grid transposition). Students edit the highlighted input cells and watch the plaintext appear. The helpers use `TEXTJOIN`, so they need Excel 2019/365, Google Sheets or LibreOffice. Downloads work when the app is hosted on GitHub Pages and the page can load the SheetJS script from cdnjs.
 
