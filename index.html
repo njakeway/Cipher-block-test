@@ -37,9 +37,11 @@ button:disabled{opacity:.5;cursor:default}
 .out .unk{color:var(--unk);border-bottom:1px dotted var(--unk)}
 details.card summary{cursor:pointer}
 .note{color:var(--mute);font-size:.85rem}
+.clues{margin:8px 0 12px;padding-left:1.3em}.clues li{margin:10px 0}
 input.f{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font:14px ui-monospace,Menlo,Consolas,monospace}
 input.f[type=number]{width:4em}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 <main>
@@ -50,6 +52,7 @@ input.f[type=number]{width:4em}
 <label>Search depth <select id="eff"><option value="4">Quick</option><option value="8" selected>Standard</option><option value="20">Thorough</option></select></label>
 <label>Widest grid to search <input id="mw" type="range" min="6" max="30" value="16"> <span id="mwv">16</span></label>
 <label><input type="checkbox" id="pc" checked> Add punctuation (best guess)</label>
+<label><input type="checkbox" id="st"> Student mode (clues first, answer last)</label>
 <button id="go">Decode</button>
 </div>
 <div class="row"><label>Extra words <input class="f" id="cw" size="40" placeholder="Rallis, Syros, Piraeus, Marseille"></label><button class="ghost" id="aw">Apply words</button></div>
@@ -148,7 +151,7 @@ if(s>bs){bs=s;best=p.slice()}}return best}
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function run(){
 const c=Uint8Array.from((($('in').value||'').toUpperCase().replace(/[^A-Z]/g,'')),ch=>ch.charCodeAt(0)-65),n=c.length;
-const res=$('res'),st=$('status'),bar=$('bar'),go=$('go');res.innerHTML='';
+const res=$('res'),st=$('status'),bar=$('bar'),go=$('go');res.innerHTML='';REV=false;CL=null;CN=0;CIPHERC=c;
 if(n<40){st.textContent='Paste at least 40 letters so there is enough text to test.';return}
 go.disabled=true;bar.style.visibility='visible';
 const rs=+$('eff').value,mw=+$('mw').value,cands=[];
@@ -178,13 +181,62 @@ LAST=top;renderTop();
 const b=top[0];st.textContent=b.s.cov<.45?'No confident decode. The best guess is shown, but the cipher may need a method not covered here (for example a general substitution), or a wider grid.':'Done. Underlined text was not recognised. Names can be added under Extra words, then press Apply words.';
 bar.firstElementChild.style.width='100%';go.disabled=false}
 let LAST=null;const PC=()=>$('pc').checked;
-function renderTop(){const top=LAST,res=$('res');res.innerHTML='';top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=fmt(x.s.t,PC());
+function renderTop(){const top=LAST,res=$('res');res.innerHTML='';if($('st').checked&&!REV&&top.length){clueCard(top[0]);return}top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=fmt(x.s.t,PC());
 const el=document.createElement(i?'details':'div');el.className='card'+(i?'':' best');
 const head='<div class="head"><b>'+(i?'':'Best match: ')+x.m+'</b><span class="conf '+cl+'">'+lab+' confidence ('+pc+'% of letters in known words)</span></div><div class="det">'+x.d+'</div>';
 el.innerHTML=(i?'<summary>'+head+'</summary>':head)+'<div class="out" contenteditable="true" spellcheck="false">'+h+'</div><p><button class="ghost">Copy text</button></p>';
 el.querySelector('button').onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText(el.querySelector('.out').innerText).then(()=>{e.target.textContent='Copied'})};
 res.appendChild(el)});const sg=top.length?suggest(top[0].text,top[0].s.t):[];if(sg.length){const d=document.createElement('div');d.className='card';d.innerHTML='<b>Possible names</b> <span class="note">Repeated letter groups the splitter couldn’t read as normal words. Click one to add it.</span><p>'+sg.map(g=>'<button class="ghost" data-w="'+g.x+'">'+g.x.toLowerCase()+' ×'+g.c+'</button> ').join('')+'</p>';d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const w=b.dataset.w;$('cw').value=($('cw').value?$('cw').value+', ':'')+w[0]+w.slice(1).toLowerCase();$('aw').onclick()});res.prepend(d)}}
 function resegment(){if(!LAST)return;LAST.forEach(x=>x.s=seg(x.text));LAST.sort((a,b)=>(b.s.cov+b.f*.05)-(a.s.cov+a.f*.05));renderTop()}
+let CL=null,CN=0,REV=false,CIPHERC=null;
+const TL='https://www.cipherchallenge.org/tools/',A_=(u,t)=>'<a href="'+TL+u+'" target="_blank" rel="noopener">'+t+'</a>';
+const num=(re,s)=>{const m=re.exec(s);return m?m[1]:''};
+function icv(c){const k=new Array(26).fill(0);c.forEach(v=>k[v]++);const n=c.length;return k.reduce((s,v)=>s+v*(v-1),0)/(n*(n-1))}
+function mkHints(x,c){const n=c.length,ic=icv(c),m=x.m,d=x.d,dv=[];for(let i=2;i<=40;i++)if(n%i===0)dv.push(i);
+const rv=/^reversed/.test(d)?' The text has also been written backwards, so read it from the end first.':'';
+const H=[{t:'Start by counting. Ignoring spaces, the message has <b>'+n+'</b> letters.'+(dv.length?' That divides exactly by '+dv.join(', ')+'. Remember this.':'')},
+{t:'Work out the <b>index of coincidence</b> (IC): the chance that two letters picked at random are the same. Yours is <b>'+ic.toFixed(3)+'</b>. English is about 0.066 and random letters about 0.038. '+(ic>.058?'Yours is close to English, so the letters have probably been <i>moved around</i> rather than swapped for others.':'Yours is well below English, so the letters have probably been <i>swapped</i> for others, using more than one alphabet.')},
+{t:'Frequencies are the codebreaker’s first tool. Paste the ciphertext into the '+A_('frequency-counter-tool/','Frequency counter')+' on the official tools page and compare it with English, where E, T, A, O and N are the most common. The '+A_('','tools page')+' has helpers for Caesar and affine ciphers but nothing for transposition or repeating keywords, so an Excel helper (see a later clue) can fill the gap.'}];
+let M=[],K='';
+if(m==='Caesar shift'){M=[{t:'Does the frequency chart look like English with the letters slid along? This is a <b>Caesar shift</b>: every letter moved the same number of places. The '+A_('caesar-cipher-wheel/','Caesar cipher wheel')+' does this.'+rv},{t:'The most common ciphertext letter probably stands for E. How many places along the alphabet is it from E? Use the helper to test your idea.',xl:1}];K='The shift is <b>'+num(/shift (\d+)/,d)+'</b> places.'}
+else if(m==='Atbash'){M=[{t:'Each letter has been swapped with its mirror image in the alphabet (A with Z, B with Y and so on). This is the <b>Atbash</b> cipher.'+rv,xl:1}];K='Replace each letter with its mirror image: A↔Z, B↔Y, C↔X…'}
+else if(m==='Affine'){M=[{t:'Each letter x became (a × x + b) mod 26 for two secret numbers. This is an <b>affine</b> cipher. The '+A_('affine-cipher-tool/','Affine cipher tool')+' will test values for you.'+rv,xl:1}];K='The values are <b>'+num(/(a=\d+, b=\d+)/,d)+'</b>.'}
+else if(m==='Vigenère'){const k=num(/“([A-Z]+)”/,d);M=[{t:'A flat IC means the text is hidden behind a <b>repeating keyword</b> (a Vigenère cipher): each letter is shifted by a different amount, but the pattern repeats. Try the IC of every 2nd letter, every 3rd and so on. It jumps towards 0.066 at the right length.'+rv,xl:1},{t:'The keyword is <b>'+k.length+'</b> letters long. Split the text into '+k.length+' columns. Each column is just a Caesar shift, so find the most common letter in each one and guess that it is E.'},{t:'The first letter of the keyword is <b>'+k[0]+'</b>.'}];K='The keyword is <b>'+k+'</b>.'}
+else if(m==='Block permutation'){const q=/(\d+)-letter blocks, (?:no reversal|reverse block (\d+) of every (\d+)), key ([\d-]+)/.exec(d)||[],k=q[1];M=[{t:'The letter frequencies are normal but the text is gibberish, so this is a <b>transposition</b>: letters moved around, not replaced. Try cutting the text into equal blocks using one of the factors of the length.'},{t:'The text is cut into blocks of <b>'+k+'</b> letters.'}];
+if(q[3])M.push({t:'Some blocks are written backwards: block number <b>'+q[2]+'</b> in every group of <b>'+q[3]+'</b>. Undo that first.'});
+M.push({t:'Then every block is scrambled in exactly the same way. The key is a list of '+k+' numbers, each saying which position of the block to pick next. Try keys in the helper: when the first block starts to read as English, you are close.',xl:1});K='The key is <b>'+q[4]+'</b>.'}
+else if(m==='Grid transposition'){const w=num(/(\d+) columns/,d);M=[{t:'This is a <b>transposition</b>: the letters are right but in the wrong order. Imagine the message written into a grid and read off a different way.'},{t:'The grid has <b>'+w+'</b> columns'+(n%w?'.':' ('+n+' ÷ '+w+' = '+n/w+' rows).'),xl:n%w===0},{t:'The columns are read from '+(/right to left/.test(d)?'right to left.':'left to right.')}];K='Write the ciphertext down '+w+' columns and read across the rows.'}
+else if(m==='Keyed columnar transposition'){const w=num(/(\d+) columns/,d);M=[{t:'This is a <b>transposition</b>: the letters are right but in the wrong order. The message was written in rows and the columns read out in a scrambled order.'},{t:'There are <b>'+w+'</b> columns.',xl:n%w===0}];K='The column order is <b>'+num(/order ([\d-]+)/,d)+'</b>.'}
+else if(m==='Rail fence'){M=[{t:'This is a <b>transposition</b>: the right letters in the wrong order. Picture the message written in a zigzag across several rows, then read off row by row.'+rv},{t:'The zigzag has <b>'+num(/(\d+) rails/,d)+'</b> rows (rails).'}];K='Use '+num(/(\d+) rails/,d)+' rails.'}
+else M=[{t:'No standard cipher fits strongly. Look for repeated letter groups and compare frequencies with English.'}];
+const cr=x.s.t.filter(q=>q[1]).slice(0,4).map(q=>q[0].toLowerCase()).join(' ');
+return H.concat(M,cr?[{t:'The message begins: “<b>'+cr+'</b>…”. Use these words to check your attempt.'}]:[],K?[{t:K}]:[])}
+function clueCard(x){const res=$('res');if(!CL||CL.x!==x){CL={x,h:mkHints(x,CIPHERC)};CN=0}
+const d=document.createElement('div');d.className='card best';
+d.innerHTML='<div class="head"><b>Clues</b><span class="note">'+CN+' of '+CL.h.length+' revealed</span></div><ol class="clues">'+CL.h.slice(0,CN).map(h=>'<li>'+h.t+(h.xl?' <button class="ghost" data-xl="1">Download Excel helper</button>':'')+'</li>').join('')+'</ol><p></p>';
+const b=document.createElement('button');
+if(CN<CL.h.length){b.textContent=CN?'Next clue':'Give me a clue';b.onclick=()=>{CN++;renderTop()}}else{b.textContent='Show answer';b.onclick=()=>{REV=true;renderTop()}}
+d.lastChild.appendChild(b);d.querySelectorAll('[data-xl]').forEach(z=>z.onclick=()=>excel(x));res.appendChild(d)}
+function excel(x){if(typeof XLSX==='undefined'){$('status').textContent='The spreadsheet library could not load (are you offline?), so the Excel helper is unavailable.';return}
+const c=CIPHERC,n=c.length,m=x.m,d=x.d,E=XLSX.utils.encode_col,C0=['Cipher!$A$2'][0];
+const S=rows=>{const ws={};let R=0,Cc=0;rows.forEach((r,i)=>r.forEach((v,j)=>{if(v===undefined||v==='')return;const a=XLSX.utils.encode_cell({r:i,c:j});ws[a]=(v&&v.f)?{t:'n',f:v.f}:typeof v==='number'?{t:'n',v}:{t:'s',v:String(v)};R=Math.max(R,i);Cc=Math.max(Cc,j)}));ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:R,c:Cc}});return ws};
+const wb=XLSX.utils.book_new(),add=(nm,rows)=>XLSX.utils.book_append_sheet(wb,S(rows),nm),J=(a,b)=>({f:'_xlfn.TEXTJOIN("",TRUE,'+a+':'+b+')'});
+add('Cipher',[['Ciphertext (letters only)'],[toS(c)],['Length',{f:'LEN(A2)'}],[],['Edit the yellow-style input cells named in column A of the other sheets. Results appear in the Plaintext row at the top. Needs Excel 2019/365, Google Sheets or LibreOffice (for TEXTJOIN).']]);
+const EN=[8.17,1.49,2.78,4.25,12.7,2.23,2.02,6.09,6.97,.15,.77,4.03,2.41,6.75,7.51,1.93,.1,5.99,6.33,9.06,2.76,.98,2.36,.15,1.97,.07],an=[['Letter','Count','Share of text','English share','Difference']];
+for(let i=0;i<26;i++){const r=i+2;an.push([String.fromCharCode(65+i),{f:'LEN('+C0+')-LEN(SUBSTITUTE('+C0+',A'+r+',""))'},{f:'B'+r+'/LEN('+C0+')'},EN[i]/100,{f:'C'+r+'-D'+r}])}
+an.push([],['Index of coincidence',{f:'SUMPRODUCT(B2:B27,B2:B27-1)/(LEN('+C0+')*(LEN('+C0+')-1))'}],['English is about 0.066; random letters about 0.038.']);add('Analysis',an);
+if(m==='Caesar shift'||m==='Atbash'||m==='Affine'){const r=[['Multiplier a (1,3,5,7,9,11,15,17,19,21,23,25)',1],['Shift b (0 to 25)',0],['Inverse of a',{f:'INDEX({1,9,21,15,3,19,7,23,11,5,17,25},MATCH(B1,{1,3,5,7,9,11,15,17,19,21,23,25},0))'}],['Plaintext',J('C7','C'+(6+n))],[],['#','Cipher letter','Plain letter']];
+for(let i=0;i<n;i++){const q=i+7;r.push([i+1,{f:'MID('+C0+',A'+q+',1)'},{f:'CHAR(MOD($B$3*(CODE(B'+q+')-65-$B$2),26)+65)'}])}add('Shift',r)}
+else if(m==='Vigenère'){const N=4+n,r=[['Keyword (letters)'],['Plaintext',J('D5','D'+N)],[],['#','Cipher letter','Key letter','Plain letter']];
+for(let i=0;i<n;i++){const q=i+5;r.push([i+1,{f:'MID('+C0+',A'+q+',1)'},{f:'IF(LEN($B$1)=0,"A",MID($B$1,MOD(A'+q+'-1,LEN($B$1))+1,1))'},{f:'CHAR(MOD(CODE(B'+q+')-CODE(UPPER(C'+q+')),26)+65)'}])}add('Vigenere',r);
+const t=[['Period (try 2 to 10)',3],[],['Letter',1,2,3,4,5,6,7,8,9,10]];
+for(let i=0;i<26;i++){const q=i+4,row=[String.fromCharCode(65+i)];for(let j=1;j<=10;j++){const cl=E(j);row.push({f:'IF('+cl+'$3>$B$1,"",SUMPRODUCT((MOD(ROW(Vigenere!$B$5:$B$'+N+')-ROW(Vigenere!$B$5),$B$1)='+cl+'$3-1)*(Vigenere!$B$5:$B$'+N+'=$A'+q+')))'})}t.push(row)}add('Columns',t)}
+else if(m==='Block permutation'){const k=+num(/(\d+)-letter/,d),nb=Math.floor(n/k),L=E(2+k),r=[['Group size (1 = no reversal)',1],['Reverse block number in each group (0 = none)',0],['Key: the position to pick for each output letter (edit the numbers in row 4)'],['',''],['Plaintext so far',J(L+'7',L+(6+nb))],['Block','Reversed?']];
+r[3]=['','']; for(let j=0;j<k;j++){r[3].push(j+1);r[5].push('Out '+(j+1))}r[5].push('Block plaintext');
+for(let i=0;i<nb;i++){const q=i+7,row=[i+1,{f:'IF(AND($B$1>1,MOD(A'+q+'-1,$B$1)=$B$2-1),1,0)'}];for(let j=0;j<k;j++){const cl=E(2+j);row.push({f:'MID('+C0+',(A'+q+'-1)*'+k+'+IF($B'+q+'=1,'+(k+1)+'-'+cl+'$4,'+cl+'$4),1)'})}row.push(J('C'+q,E(1+k)+q));r.push(row)}add('Blocks',r)}
+else if(/transposition/.test(m)){const w=+num(/(\d+) columns/,d),R=n/w;if(n%w===0){const r=[['Plaintext',J(E(w+1)+'4',E(w+1)+(3+R))],['Key: which block of the ciphertext goes in each column (edit)'],['Row']];for(let j=0;j<w;j++){r[1].push(j+1);r[2].push('Col '+(j+1))}r[2].push('Row text');
+for(let i=0;i<R;i++){const q=i+4,row=[i+1];for(let j=0;j<w;j++){const cl=E(1+j);row.push({f:'MID('+C0+',('+cl+'$2-1)*'+R+'+$A'+q+',1)'})}row.push(J('B'+q,E(w)+q));r.push(row)}add('Grid',r)}}
+XLSX.writeFile(wb,'cipher-helper.xlsx')}
 function known(enc){
 const st=$('status'),res=$('res'),ks=$('key').value.trim();
 const nums=(/[\s,\-]/.test(ks)?ks.split(/[\s,\-]+/):ks.split('')).map(Number),k=nums.length,p=nums.map(x=>x-1);
@@ -206,6 +258,7 @@ function setCW(){CUST=new Map();PROPC=new Set();($('cw').value||'').split(/[\s,;
 const DEF='Eli, Rallis, Syros, Trikoupis, Piraeus, Cassel, Rosvardakis, Marseille, Fournier, Athens, Vandiver, Hartford, Monarch, Technicolor';try{const v=localStorage.getItem('cs-words');$('cw').value=v===null?DEF:v}catch(e){$('cw').value=DEF}
 $('aw').onclick=()=>{try{localStorage.setItem('cs-words',$('cw').value)}catch(e){}setCW();resegment()};setCW();
 $('pc').onchange=()=>{if(LAST)renderTop()};
+$('st').onchange=()=>{if(LAST){REV=false;renderTop()}};
 $('go').onclick=run;$('mw').oninput=e=>$('mwv').textContent=e.target.value;
 </script>
 </body>

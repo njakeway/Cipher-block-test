@@ -20,6 +20,14 @@ Decoded letters are split into words using a dictionary of about 120,000 English
 
 The word splitter was tuned against a letter with a known plaintext and now reproduces its word boundaries exactly. It also builds -ed, -ing, -ly, plural and prefixed forms from base words, restores possessives for names ("Hartford's"), and capitalises titles before names ("Miss Hartford"). Remaining errors are mostly genuine ambiguities (for example "the rest and" versus "there stand") or names the dictionary lacks, which you can add under Extra words.
 
+## Student mode and clues
+
+Tick **Student mode** before decoding. The app finds the answer but hides it, then gives clues one at a time (letter count, index of coincidence, which official BOSS tools to use, the type of cipher, its parameters, the first few words and finally the key). After the last clue a **Show answer** button appears.
+
+Some clues offer an **Excel helper**: a spreadsheet generated for that type of cipher (Caesar/affine, Vigenère with a column-frequency table, block permutation with reversals, grid transposition). Students edit the highlighted input cells and watch the plaintext appear. The helpers use `TEXTJOIN`, so they need Excel 2019/365, Google Sheets or LibreOffice. Downloads work when the app is hosted on GitHub Pages and the page can load the SheetJS script from cdnjs.
+
+The repository also includes `Block_cipher_helper.xlsx`, a ready-made example for an 8-letter block cipher.
+
 ## Known key mode
 
 If you already know the key, open **I already know the key**. Enter the key (for example `85723146`), choose which block to reverse in each group, and decrypt or encrypt.
