@@ -104,6 +104,7 @@ for(const[x,a]of cnt)if(a.length>=2&&a.some(i=>{let o=0;for(let j=0;j<L;j++)o+=o
 found.sort((a,b)=>b.c*b.x.length-a.c*a.x.length);const pick=[];
 for(const f of found){if(pick.some(g=>g.x.includes(f.x)||f.x.includes(g.x)))continue;pick.push(f);if(pick.length>=6)break}return pick}
 const NOEND=new Set('the a an of to in on at for with by from and or but that which who whom whose as if is are was were be been am has have had will would can could may might shall should my your his her its our their this these those not no than so nor yet both either neither such very more most some any each every many much how what when where why whether while though although because since until unless into onto upon about over under between through during without within after before above below around against toward towards per via me him them us you it see know ask asked tell told say said think thought wonder decide decided mean means hope wish wait sure certain afraid glad sorry aware'.split(' '));
+const CAPW=new Set('mr mrs ms dr french greek swiss english german italian british american spanish russian egyptian'.split(' '));
 const TT0=new Set('miss mr mrs ms dr prof professor sir'.split(' '));
 const QA=new Set('do does did can could would will should is are was were have has'.split(' ')),PR2=new Set('i you he she it we they there anyone'.split(' ')),MOD=new Set('can could would will should might'.split(' ')),ITN=new Set('was is made seems has had would could will might'.split(' '));
 const STR=new Set('i im ive he she we they there please however meanwhile since when if after before apparently unfortunately perhaps anyway suppose'.split(' '));
@@ -130,7 +131,7 @@ const last=it[end-1];if(last&&!last.a)last.a=isQ(st)?'?':'.';
 if(so>0){last.nl='\n\n';it[so].cap=1;const pe=so+sl-1;it[pe].a=',';it[pe].nl='\n'}}
 function fmt(t0,pc){const t=[];for(const q of t0){const pv=t[t.length-1];if(!q[1]&&q[0]==='S'&&pv&&pv[1]&&pv[0].length>2)pv[0]+='S';else t.push([q[0],q[1]])}
 const it=t.map(([x,w])=>{if(!w)return{y:x.toLowerCase(),u:1,k:x.toLowerCase()};let y,pn=0;const bs=x.length>3&&x.endsWith('S')&&!CUST.has(x)&&!PROPC.has(x)&&!PROP.has(x)&&(PROP.has(x.slice(0,-1))||PROPC.has(x.slice(0,-1)));
-if(bs){y=x[0]+x.slice(1,-1).toLowerCase()+"'s";pn=1}else{y=CONTR[x]||x.toLowerCase();if(y==='i')y='I';else if(!CONTR[x]&&(PROP.has(x)||PROPC.has(x))){y=y[0].toUpperCase()+y.slice(1);pn=1}}
+if(bs){y=x[0]+x.slice(1,-1).toLowerCase()+"'s";pn=1}else{y=CONTR[x]||x.toLowerCase();if(y==='i')y='I';else if(!CONTR[x]&&(PROP.has(x)||PROPC.has(x))){y=y[0].toUpperCase()+y.slice(1);pn=1}}if(CAPW.has(y))y=y[0].toUpperCase()+y.slice(1);
 return{y,u:0,k:x.toLowerCase(),pn}});it.forEach((o,i)=>{if(TT0.has(o.k)&&it[i+1]&&it[i+1].pn)o.cap=1;if(!o.u&&it[i+1]&&it[i+1].k==='own'&&o.k.length>3&&/s$/.test(o.k)&&!/(ss|us|is)$/.test(o.k)&&!['yours','theirs','ours','hers'].includes(o.k)&&!o.y.includes("'"))o.y=o.y.slice(0,-1)+"'s"});
 if(it.length){it[0].cap=1;if(pc)punct(it)}
 let h='',p='';it.forEach(o=>{let y=o.y;if(o.cap)y=y[0].toUpperCase()+y.slice(1);const a=o.a||'',sp=o.nl||' ';h+=(o.u?'<span class="unk">'+y+'</span>':y)+a+sp;p+=y+a+sp});return[h.trim(),p.trim()]}
@@ -151,13 +152,14 @@ if(s>bs){bs=s;best=p.slice()}}return best}
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function run(){
 const c=Uint8Array.from((($('in').value||'').toUpperCase().replace(/[^A-Z]/g,'')),ch=>ch.charCodeAt(0)-65),n=c.length;
-const res=$('res'),st=$('status'),bar=$('bar'),go=$('go');res.innerHTML='';REV=false;CL=null;CN=0;CIPHERC=c;
+const res=$('res'),st=$('status'),bar=$('bar'),go=$('go');res.innerHTML='';REV=false;CL=null;CN=0;CIPHERC=c;RAWT=$('in').value;
 if(n<40){st.textContent='Paste at least 40 letters so there is enough text to test.';return}
 go.disabled=true;bar.style.visibility='visible';
 const rs=+$('eff').value,mw=+$('mw').value,cands=[];
 const add=(m,d,a)=>cands.push({m,d,a,f:fit(a,800)});
 const rev=Uint8Array.from(c).reverse();
 const jobs=[];
+if(icv(c)>.055)jobs.push(['Substitution (this can take a few seconds)',async()=>{cands.push(await solveSub($('in').value,c,rs))}]);
 jobs.push(['Simple ciphers',()=>{for(const[tag,src]of[['',c],['reversed, ',rev]]){
 for(let s=0;s<26;s++)add('Caesar shift',tag+'shift '+s,src.map(x=>(x+26-s)%26));
 add('Atbash',tag.trim(),src.map(x=>25-x));
@@ -171,7 +173,7 @@ for(let w=2;w<=mw;w++)jobs.push(['Keyed columnar, '+w+' columns',()=>{const p=cl
 const PAT=[[1,-1],[3,1],[2,1],[2,0],[3,0],[3,2],[4,1]];
 for(const[g,r]of PAT)for(let k=2;k<=Math.min(mw,12);k++)jobs.push(['Block permutation, size '+k+(g>1?' with reversals':''),()=>{const p=climb(q=>blkDec(c,k,q,g,r),k,rs);add('Block permutation',k+'-letter blocks, '+(g>1?'reverse block '+(r+1)+' of every '+g:'no reversal')+', key '+p.map(x=>x+1).join(k>9?'-':''),blkDec(c,k,p,g,r))}]);
 jobs.push(['As entered',()=>add('No cipher','text is already readable',c)]);
-for(let i=0;i<jobs.length;i++){st.textContent='Trying: '+jobs[i][0]+'…';bar.firstElementChild.style.width=(100*i/jobs.length)+'%';await tick();jobs[i][1]()}
+for(let i=0;i<jobs.length;i++){st.textContent='Trying: '+jobs[i][0]+'…';bar.firstElementChild.style.width=(100*i/jobs.length)+'%';await tick();await jobs[i][1]()}
 st.textContent='Ranking results…';await tick();
 cands.sort((a,b)=>b.f-a.f);const seen=new Set(),top=[];
 for(const x of cands){const key=toS(x.a.subarray?x.a.subarray(0,120):x.a.slice(0,120));if(seen.has(key))continue;seen.add(key);top.push(x);if(top.length>=8)break}
@@ -181,21 +183,40 @@ LAST=top;renderTop();
 const b=top[0];st.textContent=b.s.cov<.45?'No confident decode. The best guess is shown, but the cipher may need a method not covered here (for example a general substitution), or a wider grid.':'Done. Underlined text was not recognised. Names can be added under Extra words, then press Apply words.';
 bar.firstElementChild.style.width='100%';go.disabled=false}
 let LAST=null;const PC=()=>$('pc').checked;
-function renderTop(){const top=LAST,res=$('res');res.innerHTML='';if($('st').checked&&!REV&&top.length){clueCard(top[0]);return}top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=fmt(x.s.t,PC());
+function renderTop(){const top=LAST,res=$('res');res.innerHTML='';if($('st').checked&&!REV&&top.length){clueCard(top[0]);return}top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=x.sub?subFmt(x.sub):fmt(x.s.t,PC());
 const el=document.createElement(i?'details':'div');el.className='card'+(i?'':' best');
 const head='<div class="head"><b>'+(i?'':'Best match: ')+x.m+'</b><span class="conf '+cl+'">'+lab+' confidence ('+pc+'% of letters in known words)</span></div><div class="det">'+x.d+'</div>';
 el.innerHTML=(i?'<summary>'+head+'</summary>':head)+'<div class="out" contenteditable="true" spellcheck="false">'+h+'</div><p><button class="ghost">Copy text</button></p>';
 el.querySelector('button').onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText(el.querySelector('.out').innerText).then(()=>{e.target.textContent='Copied'})};
-res.appendChild(el)});const sg=top.length?suggest(top[0].text,top[0].s.t):[];if(sg.length){const d=document.createElement('div');d.className='card';d.innerHTML='<b>Possible names</b> <span class="note">Repeated letter groups the splitter couldn’t read as normal words. Click one to add it.</span><p>'+sg.map(g=>'<button class="ghost" data-w="'+g.x+'">'+g.x.toLowerCase()+' ×'+g.c+'</button> ').join('')+'</p>';d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const w=b.dataset.w;$('cw').value=($('cw').value?$('cw').value+', ':'')+w[0]+w.slice(1).toLowerCase();$('aw').onclick()});res.prepend(d)}}
+res.appendChild(el)});const sg=top.length&&!top[0].sub?suggest(top[0].text,top[0].s.t):[];if(sg.length){const d=document.createElement('div');d.className='card';d.innerHTML='<b>Possible names</b> <span class="note">Repeated letter groups the splitter couldn’t read as normal words. Click one to add it.</span><p>'+sg.map(g=>'<button class="ghost" data-w="'+g.x+'">'+g.x.toLowerCase()+' ×'+g.c+'</button> ').join('')+'</p>';d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const w=b.dataset.w;$('cw').value=($('cw').value?$('cw').value+', ':'')+w[0]+w.slice(1).toLowerCase();$('aw').onclick()});res.prepend(d)}}
 function resegment(){if(!LAST)return;LAST.forEach(x=>x.s=seg(x.text));LAST.sort((a,b)=>(b.s.cov+b.f*.05)-(a.s.cov+a.f*.05));renderTop()}
-let CL=null,CN=0,REV=false,CIPHERC=null;
+let CL=null,CN=0,REV=false,CIPHERC=null,RAWT='';
+async function solveSub(raw,c,rs){const U=raw.toUpperCase(),ws=[];for(const m of U.matchAll(/[A-Z]+/g))ws.push({w:m[0],ap:m.index>0&&/['’‘`]/.test(U[m.index-1])});
+const L=ws.map(o=>o.w.length),mean=L.reduce((a,b)=>a+b,0)/L.length,sd=Math.sqrt(L.reduce((a,b)=>a+(b-mean)**2,0)/L.length),useW=ws.length>=15&&sd>1.2&&mean>=2.5&&mean<=8;
+const cnt=new Map();if(useW)ws.forEach(o=>{const k=(o.ap?"'":'')+o.w;cnt.set(k,(cnt.get(k)||0)+1)});
+const dw=[...cnt].map(([k,v])=>({ap:k[0]==="'",w:Array.from(k.replace("'",''),ch=>ch.charCodeAt(0)-65),v})),n=c.length,AP=new Set(['S','T','LL','D','M','RE','VE']);
+const score=key=>{const f=new Uint8Array(n);for(let i=0;i<n;i++)f[i]=key[c[i]];let sc=fit(f)*n*(useW?.4:1);if(useW)for(const o of dw){let s='';for(let i=0;i<o.w.length;i++)s+=String.fromCharCode(65+key[o.w[i]]);if(o.ap){if(AP.has(s))sc+=2*o.v}else if(s.length<2){if(s==='A'||s==='I')sc+=o.v}else if(look(s,0))sc+=Math.pow(s.length,1.5)*o.v}return sc};
+const fq=new Array(26).fill(0);c.forEach(v=>fq[v]++);const ord=[...Array(26).keys()].sort((a,b)=>fq[b]-fq[a]),eng='ETAOINSHRDLCUMWFGYPBVKJXQZ',k0=new Array(26);ord.forEach((cc,r)=>k0[cc]=eng.charCodeAt(r)-65);
+let best=k0.slice(),bs=score(best);
+for(let r=0;r<rs*2;r++){const key=best.slice();if(r>0)for(let q=0;q<3+(r%4);q++){const i=Math.random()*26|0,j=Math.random()*26|0;[key[i],key[j]]=[key[j],key[i]]}
+let s=score(key),imp=true;while(imp){imp=false;for(let i=0;i<25;i++)for(let j=i+1;j<26;j++){[key[i],key[j]]=[key[j],key[i]];const t=score(key);if(t>s){s=t;imp=true}else[key[i],key[j]]=[key[j],key[i]]}}
+if(s>bs){bs=s;best=key.slice()}await tick()}
+const out=c.map(v=>best[v]);let t='';if(useW)for(const ch of raw){const u=ch.toUpperCase();t+=(ch.length===1&&u>='A'&&u<='Z')?String.fromCharCode(97+best[u.charCodeAt(0)-65]):ch}
+return{m:'Substitution',d:'cipher A to Z becomes '+best.map(x=>String.fromCharCode(97+x)).join(''),a:out,f:fit(out,800),sub:useW?t:null}}
+function subFmt(t){const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');let h='',p='',cap=true,pos=0;
+for(const m of t.matchAll(/[a-z]+/g)){const gap=t.slice(pos,m.index);h+=esc(gap);p+=gap;if(/[.!?]/.test(gap))cap=true;let w=m[0];const u=w.toUpperCase(),ap=/['’]$/.test(gap);
+const known=ap?['S','T','LL','D','M','RE','VE'].includes(u):(w.length<2?(w==='a'||w==='i'):!!look(u,0)||PROPC.has(u)||PROP.has(u));
+if(w==='i')w='I';else if(PROP.has(u)||PROPC.has(u)||CAPW.has(w))w=w[0].toUpperCase()+w.slice(1);if(cap&&!ap)w=w[0].toUpperCase()+w.slice(1);cap=false;
+h+=known?w:'<span class="unk">'+w+'</span>';p+=w;pos=m.index+m[0].length}
+return[(h+esc(t.slice(pos))).trim(),(p+t.slice(pos)).trim()]}
+
 const TL='https://www.cipherchallenge.org/tools/',A_=(u,t)=>'<a href="'+TL+u+'" target="_blank" rel="noopener">'+t+'</a>';
 const num=(re,s)=>{const m=re.exec(s);return m?m[1]:''};
 function icv(c){const k=new Array(26).fill(0);c.forEach(v=>k[v]++);const n=c.length;return k.reduce((s,v)=>s+v*(v-1),0)/(n*(n-1))}
 function mkHints(x,c){const n=c.length,ic=icv(c),m=x.m,d=x.d,dv=[];for(let i=2;i<=40;i++)if(n%i===0)dv.push(i);
 const rv=/^reversed/.test(d)?' The text has also been written backwards, so read it from the end first.':'';
 const H=[{t:'Start by counting. Ignoring spaces, the message has <b>'+n+'</b> letters.'+(dv.length?' That divides exactly by '+dv.join(', ')+'. Remember this.':'')},
-{t:'Work out the <b>index of coincidence</b> (IC): the chance that two letters picked at random are the same. Yours is <b>'+ic.toFixed(3)+'</b>. English is about 0.066 and random letters about 0.038. '+(ic>.058?'Yours is close to English, so the letters have probably been <i>moved around</i> rather than swapped for others.':'Yours is well below English, so the letters have probably been <i>swapped</i> for others, using more than one alphabet.')},
+{t:'Work out the <b>index of coincidence</b> (IC): the chance that two letters picked at random are the same. Yours is <b>'+ic.toFixed(3)+'</b>. English is about 0.066 and random letters about 0.038. '+(ic>.058?'Yours is close to English, so every letter is treated the same way: either <i>rearranged</i> (transposition) or swapped one-for-one for another letter (simple substitution).':'Yours is well below English, so the letters have probably been <i>swapped</i> for others, using more than one alphabet.')},
 {t:'Frequencies are the codebreaker’s first tool. Paste the ciphertext into the '+A_('frequency-counter-tool/','Frequency counter')+' on the official tools page and compare it with English, where E, T, A, O and N are the most common. The '+A_('','tools page')+' has helpers for Caesar and affine ciphers but nothing for transposition or repeating keywords, so an Excel helper (see a later clue) can fill the gap.'}];
 let M=[],K='';
 if(m==='Caesar shift'){M=[{t:'Does the frequency chart look like English with the letters slid along? This is a <b>Caesar shift</b>: every letter moved the same number of places. The '+A_('caesar-cipher-wheel/','Caesar cipher wheel')+' does this.'+rv},{t:'The most common ciphertext letter probably stands for E. How many places along the alphabet is it from E? Use the helper to test your idea.',xl:1}];K='The shift is <b>'+num(/shift (\d+)/,d)+'</b> places.'}
@@ -208,6 +229,10 @@ M.push({t:'Then every block is scrambled in exactly the same way. The key is a l
 else if(m==='Grid transposition'){const w=num(/(\d+) columns/,d);M=[{t:'This is a <b>transposition</b>: the letters are right but in the wrong order. Imagine the message written into a grid and read off a different way.'},{t:'The grid has <b>'+w+'</b> columns'+(n%w?'.':' ('+n+' ÷ '+w+' = '+n/w+' rows).'),xl:n%w===0},{t:'The columns are read from '+(/right to left/.test(d)?'right to left.':'left to right.')}];K='Write the ciphertext down '+w+' columns and read across the rows.'}
 else if(m==='Keyed columnar transposition'){const w=num(/(\d+) columns/,d);M=[{t:'This is a <b>transposition</b>: the letters are right but in the wrong order. The message was written in rows and the columns read out in a scrambled order.'},{t:'There are <b>'+w+'</b> columns.',xl:n%w===0}];K='The column order is <b>'+num(/order ([\d-]+)/,d)+'</b>.'}
 else if(m==='Rail fence'){M=[{t:'This is a <b>transposition</b>: the right letters in the wrong order. Picture the message written in a zigzag across several rows, then read off row by row.'+rv},{t:'The zigzag has <b>'+num(/(\d+) rails/,d)+'</b> rows (rails).'}];K='Use '+num(/(\d+) rails/,d)+' rails.'}
+else if(m==='Substitution'){const ws=RAWT.toUpperCase().match(/[A-Z]+/g)||[],top=l=>{const q={};ws.filter(w=>w.length===l).forEach(w=>q[w]=(q[w]||0)+1);const e=Object.entries(q).sort((a,b)=>b[1]-a[1])[0];return e?e[0]:''},o1=top(1),o3=top(3);M=[{t:'Each letter has been swapped for another, always the same swap. This is a <b>simple substitution</b> cipher. The '+A_('substitution-tool/','Substitution tool')+' lets you build and test a letter mapping.'}];
+if(o1)M.push({t:'Spaces and punctuation have been kept, so look at word shapes. The commonest one-letter word is “<b>'+o1+'</b>”. In English a one-letter word is almost always A or I.'});
+if(o3)M.push({t:'The commonest three-letter word is “<b>'+o3+'</b>”. Which three-letter word is most common in English? Fill in those three letters everywhere they appear.'});
+M.push({t:'Work from the most common letters (E, T, A, O, I, N) and fill in what you know each time. Short words and apostrophe endings (’S, N’T, ’LL) give you more letters.'});K='The cipher alphabet A to Z becomes <b>'+num(/becomes ([a-z]+)/,d)+'</b>.'}
 else M=[{t:'No standard cipher fits strongly. Look for repeated letter groups and compare frequencies with English.'}];
 const cr=x.s.t.filter(q=>q[1]).slice(0,4).map(q=>q[0].toLowerCase()).join(' ');
 return H.concat(M,cr?[{t:'The message begins: “<b>'+cr+'</b>…”. Use these words to check your attempt.'}]:[],K?[{t:K}]:[])}

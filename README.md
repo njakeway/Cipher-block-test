@@ -5,6 +5,7 @@ A browser-based tool that automatically decodes classical ciphers. Paste in the 
 ## What it tests
 
 - Caesar, Atbash, affine and Vigenère (key lengths 2–16), on the text forwards and reversed
+- Simple substitution (any scrambled alphabet), solved by hill-climbing on word shapes and letter patterns. If the text keeps its spaces and punctuation, the decoded text keeps them too
 - Rail fence
 - Plain grid transposition (widths up to 150)
 - Keyed columnar transposition (column order found by hill-climbing)
@@ -50,4 +51,4 @@ No build step or dependencies. To run it locally, open `index.html` in a browser
 
 ## Limitations
 
-English only. General substitution ciphers are not solved. The built-in word list is small, so names and rare words appear in capitals as unrecognised.
+English only. The built-in word list is small, so names and rare words appear in capitals as unrecognised.
