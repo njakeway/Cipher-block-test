@@ -37,14 +37,14 @@ button:disabled{opacity:.5;cursor:default}
 .out .unk{color:var(--unk);border-bottom:1px dotted var(--unk)}
 details.card summary{cursor:pointer}
 .note{color:var(--mute);font-size:.85rem}
-.clues{margin:8px 0 12px;padding-left:1.3em}.clues li{margin:10px 0}
+.steps{padding-left:1.3em}.steps li{margin:18px 0}.steps pre{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px;overflow:auto;max-height:240px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;margin:6px 0}.clues{margin:8px 0 12px;padding-left:1.3em}.clues li{margin:10px 0}
 input.f{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);font:14px ui-monospace,Menlo,Consolas,monospace}
 input.f[type=number]{width:4em}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
-<main>
+<main id="app">
 <h1>Cipher Solver</h1>
 <p class="sub">Paste a coded message. The solver tries shifts, keyed substitutions, grids and block layouts, then ranks what reads most like English.</p>
 <textarea id="in" spellcheck="false" placeholder="Paste the raw code here, for example RRPOE FADVN RAEID…"></textarea>
@@ -52,7 +52,7 @@ input.f[type=number]{width:4em}
 <label>Search depth <select id="eff"><option value="4">Quick</option><option value="8" selected>Standard</option><option value="20">Thorough</option></select></label>
 <label>Widest grid to search <input id="mw" type="range" min="6" max="30" value="16"> <span id="mwv">16</span></label>
 <label><input type="checkbox" id="pc" checked> Add punctuation (best guess)</label>
-<label><input type="checkbox" id="st"> Student mode (clues first, answer last)</label>
+<label><input type="checkbox" id="st" checked> Student mode (clues first, answer last)</label>
 <button id="go">Decode</button>
 </div>
 <div class="row"><label>Extra words <input class="f" id="cw" size="40" placeholder="Rallis, Syros, Piraeus, Marseille"></label><button class="ghost" id="aw">Apply words</button></div>
@@ -65,6 +65,7 @@ input.f[type=number]{width:4em}
 <div id="res"></div>
 <p class="note">Methods tested: Caesar, Atbash, affine, Vigenère (key lengths 2–16), rail fence, plain and keyed columnar transposition, and repeated block permutations, with or without reversed blocks. If you already know the key, use the panel above. Everything runs in your browser. English only.</p>
 </main>
+<main id="guide" hidden></main>
 <script>
 const $=id=>document.getElementById(id);
 const idx=s=>{let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-65;return n};
@@ -180,16 +181,96 @@ for(const x of cands){const key=toS(x.a.subarray?x.a.subarray(0,120):x.a.slice(0
 top.forEach(x=>{x.text=toS(x.a);x.s=seg(x.text)});
 top.sort((a,b)=>(b.s.cov+b.f*.05)-(a.s.cov+a.f*.05));
 LAST=top;renderTop();
-const b=top[0];st.textContent=b.s.cov<.45?'No confident decode. The best guess is shown, but the cipher may need a method not covered here (for example a general substitution), or a wider grid.':'Done. Underlined text was not recognised. Names can be added under Extra words, then press Apply words.';
+const b=top[0];st.textContent=b.s.cov<.45?'No confident decode (about '+confOf(b)+'% confidence). The best guess is shown, but the cipher may need a method not covered here, or a wider grid.':'The app has decoded the message with about '+confOf(b)+'% confidence.'+($('st').checked?' Student mode is on: use the clues to find out how.':' Underlined text was not recognised; names can be added under Extra words, then press Apply words.');
 bar.firstElementChild.style.width='100%';go.disabled=false}
 let LAST=null;const PC=()=>$('pc').checked;
 function renderTop(){const top=LAST,res=$('res');res.innerHTML='';if($('st').checked&&!REV&&top.length){clueCard(top[0]);return}top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=x.sub?subFmt(x.sub):fmt(x.s.t,PC());
 const el=document.createElement(i?'details':'div');el.className='card'+(i?'':' best');
-const head='<div class="head"><b>'+(i?'':'Best match: ')+x.m+'</b><span class="conf '+cl+'">'+lab+' confidence ('+pc+'% of letters in known words)</span></div><div class="det">'+x.d+'</div>';
+const head='<div class="head"><b>'+(i?'':'Best match: ')+x.m+'</b><span class="conf '+cl+'">'+confOf(x)+'% confidence ('+pc+'% of letters form known words)</span></div><div class="det">'+x.d+'</div>';
 el.innerHTML=(i?'<summary>'+head+'</summary>':head)+'<div class="out" contenteditable="true" spellcheck="false">'+h+'</div><p><button class="ghost">Copy text</button></p>';
 el.querySelector('button').onclick=e=>{navigator.clipboard&&navigator.clipboard.writeText(el.querySelector('.out').innerText).then(()=>{e.target.textContent='Copied'})};
 res.appendChild(el)});const sg=top.length&&!top[0].sub?suggest(top[0].text,top[0].s.t):[];if(sg.length){const d=document.createElement('div');d.className='card';d.innerHTML='<b>Possible names</b> <span class="note">Repeated letter groups the splitter couldn’t read as normal words. Click one to add it.</span><p>'+sg.map(g=>'<button class="ghost" data-w="'+g.x+'">'+g.x.toLowerCase()+' ×'+g.c+'</button> ').join('')+'</p>';d.querySelectorAll('button').forEach(b=>b.onclick=()=>{const w=b.dataset.w;$('cw').value=($('cw').value?$('cw').value+', ':'')+w[0]+w.slice(1).toLowerCase();$('aw').onclick()});res.prepend(d)}}
 function resegment(){if(!LAST)return;LAST.forEach(x=>x.s=seg(x.text));LAST.sort((a,b)=>(b.s.cov+b.f*.05)-(a.s.cov+a.f*.05));renderTop()}
+const HE=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const ECOL=i=>{let s='';i++;while(i>0){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
+const GK=m=>/^(Caesar|Atbash|Affine)/.test(m)?'shift':m==='Vigenère'?'vig':m==='Block permutation'?'blk':/transposition/.test(m)?'grid':m==='Substitution'?'sub':m==='Rail fence'?'rail':'freq';
+function confOf(x){const c=Math.max(0,Math.min(1,(x.s.cov-.35)/.5));return Math.round(3+96*c*c*(3-2*c))}
+const PYRUN={h:'Where to run it',w:'Use a free online Python editor (Google Colab or Replit, for example) or IDLE, which comes with Python from python.org. Paste each block in, press Run, and change the values as you experiment.'};
+function GD(kind,x){const c=CIPHERC,n=c.length,T=toS(c),q=JSON.stringify(T),d=x?x.d:'',IC='def ic(text):\n    counts = Counter(text)\n    n = len(text)\n    return sum(v*(v-1) for v in counts.values()) / (n*(n-1))';
+const ENG='[8.17,1.49,2.78,4.25,12.7,2.23,2.02,6.09,6.97,.15,.77,4.03,2.41,6.75,7.51,1.93,.1,5.99,6.33,9.06,2.76,.98,2.36,.15,1.97,.07]';
+const G={freq:{title:'Build a frequency and IC counter',intro:'Counting letters is the first step for almost every cipher. This tool shows which letters are common and how close the text is to English.',
+excel:[{h:'Set up the sheet',w:'Paste the ciphertext (letters only) into cell A1. In column D, type the letters A to Z from D2 down to D27.'},
+{h:'Count each letter',w:'SUBSTITUTE with "" deletes every copy of a letter, so the text gets shorter by exactly that many characters. LEN measures the length before and after, and the difference is the count. Put this in E2 and fill down to E27.',c:'=LEN($A$1)-LEN(SUBSTITUTE($A$1,D2,""))'},
+{h:'Turn counts into percentages',w:'Dividing by the total lets you compare with English, where E is about 12.7%, T 9.1%, A 8.2%, O 7.5% and N 6.7%. Put this in F2, format it as a percentage and fill down.',c:'=E2/LEN($A$1)'},
+{h:'Chart it',w:'Select D1:F27 and insert a column chart. English has a few tall bars and many short ones. A flat chart suggests several alphabets are mixed together.'},
+{h:'Index of coincidence',w:'This is the chance that two letters picked at random are the same. SUMPRODUCT adds up count × (count − 1) over all letters. About 0.066 means English-like frequencies; about 0.038 means flat.',c:'=SUMPRODUCT(E2:E27,E2:E27-1)/(LEN($A$1)*(LEN($A$1)-1))'}],
+py:[PYRUN,{h:'Store the ciphertext',w:'Keep the message in a variable so every later step can use it.',c:'cipher = '+q+'\nprint(len(cipher), "letters")'},
+{h:'Count the letters',w:'Counter tallies every letter and most_common lists them from commonest to rarest.',c:'from collections import Counter\ncounts = Counter(cipher)\nfor letter, number in counts.most_common():\n    print(letter, number, round(100*number/len(cipher), 1), "%")'},
+{h:'Index of coincidence',w:'The chance that two random letters match. English is about 0.066, flat random text about 0.038.',c:IC+'\nprint(round(ic(cipher), 4))'}]},
+shift:{title:'Build a Caesar / affine decoder',intro:'Every letter was moved the same way. This tool undoes the move for any shift and lets you try all of them.',
+excel:[{h:'Set up the sheet',w:'Paste the ciphertext into A1. Type 1 in D1 (the multiplier a; leave it as 1 for a plain Caesar shift) and 0 in D2 (the shift b you will try). D3 finds the inverse of a, which is what undoes the multiplication (it is 1 when a is 1).',c:'=INDEX({1,9,21,15,3,19,7,23,11,5,17,25},MATCH(D1,{1,3,5,7,9,11,15,17,19,21,23,25},0))'},
+{h:'Number the letters',w:'Type 1 in A4 and 2 in A5, select both and drag the fill handle down to row '+(n+3)+' so the numbers run from 1 to '+n+'.'},
+{h:'Pull out each letter',w:'MID(text, start, 1) returns one character. Put this in B4 and fill down.',c:'=MID($A$1,A4,1)'},
+{h:'Undo the cipher',w:'CODE turns a letter into a number (A is 65). Subtract 65 so A is 0, subtract the shift, multiply by the inverse, wrap round with MOD 26, add 65 and CHAR turns the number back into a letter. Put this in C4 and fill down.',c:'=CHAR(MOD($D$3*(CODE(B4)-65-$D$2),26)+65)'},
+{h:'Join the letters',w:'TEXTJOIN glues the column back into one message. Put this in F1.',c:'=TEXTJOIN("",TRUE,C4:C'+(n+3)+')'},
+{h:'Experiment',w:'Change D2 from 0 up to 25 and watch F1. The right shift gives English. Tip: the most common ciphertext letter probably stands for E, so the shift is the distance from E to that letter.'}],
+py:[PYRUN,{h:'Store the ciphertext',w:'The message goes in a variable.',c:'cipher = '+q},
+{h:'Write the decoder',w:'pow(a, -1, 26) is the inverse of the multiplier. Each letter becomes a number 0 to 25, is un-shifted, un-multiplied and turned back into a letter.',c:'def decrypt(text, a=1, b=0):\n    inv = pow(a, -1, 26)\n    out = ""\n    for ch in text:\n        x = ord(ch) - 65\n        out += chr((inv * (x - b)) % 26 + 65)\n    return out'},
+{h:'Try every shift',w:'Print the start of each attempt and look for the one that reads as English.',c:'for b in range(26):\n    print(b, decrypt(cipher, 1, b)[:50])'}]},
+vig:{title:'Build a Vigenère decoder',intro:'A repeating keyword shifts each letter by a different amount. You need the keyword length first, then each keyword letter is a small Caesar problem.',
+excel:[{h:'Set up the sheet',w:'Paste the ciphertext into A1. Cell D1 is where you will type your keyword guess. Number the letters 1 to '+n+' in A4 downwards (type 1 and 2, select both, drag down to row '+(n+3)+').'},
+{h:'Pull out each letter',w:'Put this in B4 and fill down.',c:'=MID($A$1,A4,1)'},
+{h:'Repeat the keyword',w:'MOD wraps the position round the keyword length, so a 3-letter keyword is used 1, 2, 3, 1, 2, 3 and so on. An empty keyword leaves the text unchanged. Put this in C4 and fill down.',c:'=IF(LEN($D$1)=0,"A",MID($D$1,MOD(A4-1,LEN($D$1))+1,1))'},
+{h:'Undo the shift',w:'Each ciphertext letter is moved back by the value of its keyword letter. Put this in D4 and fill down.',c:'=CHAR(MOD(CODE(B4)-CODE(UPPER(C4)),26)+65)'},
+{h:'Join the letters',w:'Put this in F1 to see the message.',c:'=TEXTJOIN("",TRUE,D4:D'+(n+3)+')'},
+{h:'Find the keyword length',w:'In a new area, put a trial length p in H1. In H4:Q29 make a table with the letters A to Z down column G and positions 1 to 10 across row 3. Each cell counts one letter at one position in the keyword cycle. When p is right, each column looks like English (a clear peak at one letter), because every letter in that column was shifted the same amount. Put this in H4 and fill right and down.',c:'=IF(H$3>$H$1,"",SUMPRODUCT((MOD(ROW($B$4:$B$'+(n+3)+')-ROW($B$4),$H$1)=H$3-1)*($B$4:$B$'+(n+3)+'=$G4)))'},
+{h:'Solve each keyword letter',w:'In each column the commonest letter probably stands for E. The keyword letter is the distance from E to that letter (E = A, F = B and so on). Type your guess into D1 and watch F1.'}],
+py:[PYRUN,{h:'Store the ciphertext and tools',w:'Counter tallies letters. The ic function measures how English-like a text is; the list is the usual letter percentages in English.',c:'from collections import Counter\ncipher = '+q+'\nENG = '+ENG+'\n'+IC},
+{h:'Find the keyword length',w:'For each trial length p, split the text into p columns (every pth letter) and average their IC. It jumps towards 0.066 at the true length, and at its multiples.',c:'for p in range(1, 13):\n    cols = [cipher[i::p] for i in range(p)]\n    print(p, round(sum(ic(col) for col in cols) / p, 4))'},
+{h:'Solve each column',w:'Each column is a Caesar shift. For every shift 0 to 25, compare the letter counts with English using chi-squared (smaller is closer) and keep the best.',c:'def best_shift(col):\n    best = None\n    for k in range(26):\n        counts = [0]*26\n        for ch in col:\n            counts[(ord(ch) - 65 - k) % 26] += 1\n        chi = sum((counts[i] - ENG[i]*len(col)/100)**2 / (ENG[i]*len(col)/100) for i in range(26))\n        if best is None or chi < best[0]:\n            best = (chi, k)\n    return best[1]\n\np = 3   # put your keyword length here\nkey = "".join(chr(65 + best_shift(cipher[i::p])) for i in range(p))\nprint(key)'},
+{h:'Decrypt',w:'Subtract each keyword letter from the matching ciphertext letter.',c:'plain = "".join(chr((ord(ch) - ord(key[i % len(key)])) % 26 + 65) for i, ch in enumerate(cipher))\nprint(plain)'}]}};
+const k=+((/(\d+)-letter/.exec(d)||[])[1]||8),nb=Math.floor(n/k),w=+((/(\d+) columns/.exec(d)||[])[1]||6),R=Math.ceil(n/w);
+G.blk={title:'Build a block-transposition decoder',intro:'The letters are right but rearranged inside blocks of '+k+'. This tool lets you set the block rearrangement and any reversed blocks, then check the result.',
+excel:[{h:'Set up two sheets',w:'Rename Sheet1 to Cipher and paste the ciphertext into A2. Add a sheet called Blocks. In Blocks, B1 is the group size (1 means no blocks are reversed) and B2 is which block in each group is reversed (0 means none). In row 4, from C4 across, type 1 to '+k+': this is the key, the position to pick for each output letter.'},
+{h:'Number the blocks',w:'The ciphertext splits into '+nb+' blocks of '+k+'. Type 1 and 2 in A7 and A8, select both and drag down to row '+(6+nb)+'.'},
+{h:'Flag reversed blocks',w:'MOD finds a block’s place within its group. If it matches the block number in B2, the flag is 1. Put this in B7 and fill down.',c:'=IF(AND($B$1>1,MOD(A7-1,$B$1)=$B$2-1),1,0)'},
+{h:'Pick the letters',w:'(A7-1)*'+k+' is where the block starts in the ciphertext. C$4 is the key number for this output column. If the block is reversed the position is counted from the other end ('+(k+1)+' minus the key). Put this in C7, fill right to column '+ECOL(1+k)+', then fill down.',c:'=MID(Cipher!$A$2,(A7-1)*'+k+'+IF($B7=1,'+(k+1)+'-C$4,C$4),1)'},
+{h:'Join the blocks',w:'Put the first formula in '+ECOL(2+k)+'7 and fill down. Put the second in B5 to see the whole message.',c:'=TEXTJOIN("",TRUE,C7:'+ECOL(1+k)+'7)\n=TEXTJOIN("",TRUE,'+ECOL(2+k)+'7:'+ECOL(2+k)+(6+nb)+')'},
+{h:'Find the key',w:'Change the numbers in row 4 and the settings in B1 and B2. Look at one block at a time: when the first block starts to read like the start of a letter you are close. Try reversal settings first, then the order.'}],
+py:[PYRUN,{h:'Store the ciphertext and cut it into blocks',w:'The text is cut into blocks of '+k+' letters.',c:'cipher = '+q+'\nk = '+k+'\nblocks = [cipher[i:i+k] for i in range(0, len(cipher) - k + 1, k)]'},
+{h:'Write the decoder',w:'g is the group size and r says which block in each group was reversed (use g = 1 for none). The key lists which position to pick for each output letter, counting from 1.',c:'def decode(blocks, key, g=1, r=0):\n    out = ""\n    for i, b in enumerate(blocks):\n        if g > 1 and i % g == r - 1:\n            b = b[::-1]\n        out += "".join(b[p - 1] for p in key)\n    return out\n\nkey = list(range(1, k + 1))   # change this\nprint(decode(blocks, key, 1, 0)[:100])'},
+{h:'Let the computer search (optional)',w:'Try every ordering of the key on the first 60 blocks and score each by how many common English letter pairs it makes. Run it for each reversal setting you want to test. This is fine for blocks up to about 8 letters.',c:'import itertools\nPAIRS = ["TH","HE","IN","ER","AN","RE","ON","AT","EN","ND","TI","ES","OR","TE","OF","ED","IS","IT","AL","AR"]\ndef score(text):\n    return sum(text.count(p) for p in PAIRS)\n\ng, r = 3, 2   # try different reversal settings\nbest = max(itertools.permutations(range(1, k + 1)),\n           key=lambda key: score(decode(blocks[:60], key, g, r)))\nprint(best, decode(blocks, best, g, r)[:100])'}]};
+G.grid={title:'Build a grid-transposition decoder',intro:'The message was written into a grid and read off in a different order. This tool rebuilds the grid so you can try reading it back.',
+excel:w&&n%w===0?[{h:'Set up',w:'Rename Sheet1 to Cipher and paste the ciphertext into A2. Add a sheet called Grid. In row 2, from B2 across, type 1 to '+w+': this says which block of the ciphertext goes in each column.'},
+{h:'Number the rows',w:'The grid has '+w+' columns and '+R+' rows. Type 1 and 2 in A4 and A5, select both and drag down to row '+(3+R)+'.'},
+{h:'Fill the grid',w:'The ciphertext is '+w+' blocks of '+R+' letters. B$2 chooses a block and $A4 chooses the row within it. Put this in B4, fill right to column '+ECOL(w)+' and down.',c:'=MID(Cipher!$A$2,(B$2-1)*'+R+'+$A4,1)'},
+{h:'Read across the rows',w:'Put the first formula in '+ECOL(w+1)+'4 and fill down. Put the second in B1 to see the message.',c:'=TEXTJOIN("",TRUE,B4:'+ECOL(w)+'4)\n=TEXTJOIN("",TRUE,'+ECOL(w+1)+'4:'+ECOL(w+1)+(3+R)+')'},
+{h:'Experiment',w:'Change the numbers in row 2 to try different column orders. If a few columns look right, move the others around them.'}]:[],
+py:[PYRUN,{h:'Store the ciphertext and cut it into columns',w:'The ciphertext is '+w+' blocks of '+R+' letters; each block is one column of the grid. (This works when the length is a multiple of '+w+'.)',c:'cipher = '+q+'\nw = '+w+'\nrows = len(cipher) // w\ncols = [cipher[i*rows:(i+1)*rows] for i in range(w)]'},
+{h:'Read the grid',w:'order says which block goes in each column. Read across row by row.',c:'order = list(range(w))   # try other orders\nplain = "".join(cols[order[c]][r] for r in range(rows) for c in range(w))\nprint(plain[:100])'}]};
+const raw=RAWT||T,qr=JSON.stringify(raw),Nr=raw.length;
+G.sub={title:'Build a substitution helper',intro:'Every letter was swapped for another, always the same swap. This tool lets you type guesses into a table and see the message update, with unsolved letters left as they are.',
+excel:[{h:'Make the mapping table',w:'In column D, type the letters A to Z from D2 down to D27. Column E is for your guesses: leave it empty to start, then type a letter (such as t) beside each cipher letter you work out.'},
+{h:'Paste and number the message',w:'Paste the ciphertext into A1, keeping spaces and punctuation. Number the characters 1 to '+Nr+' from A4 down (type 1 and 2, select both, drag down to row '+(Nr+3)+').'},
+{h:'Pull out each character',w:'Put this in B4 and fill down.',c:'=MID($A$1,A4,1)'},
+{h:'Look up your guess',w:'MATCH finds the letter in your table and INDEX returns your guess. If the guess is blank, or the character is a space or punctuation (MATCH fails), the original character is kept. Put this in C4 and fill down.',c:'=IFERROR(IF(INDEX($E$2:$E$27,MATCH(B4,$D$2:$D$27,0))="",B4,INDEX($E$2:$E$27,MATCH(B4,$D$2:$D$27,0))),B4)'},
+{h:'Join the message',w:'Put this in F1 and keep it in view as you add guesses.',c:'=TEXTJOIN("",FALSE,C4:C'+(Nr+3)+')'},
+{h:'Fill in guesses',w:'Start with frequencies (see the frequency counter guide): the commonest ciphertext letter is probably E. One-letter words are A or I. The commonest three-letter word is probably THE. Add each guess to column E and look for words forming.'}],
+py:[PYRUN,{h:'Store the message and a table of guesses',w:'mapping holds your guesses, from cipher letter to plain letter. It starts empty.',c:'cipher = '+qr+'\nmapping = {}   # for example mapping["K"] = "i"'},
+{h:'Count letters and one-letter words',w:'These give you the first guesses.',c:'from collections import Counter\nletters = [ch for ch in cipher if ch.isalpha()]\nprint(Counter(letters).most_common())\nprint(Counter(w for w in cipher.split() if len(w) == 1))'},
+{h:'Show the message with your guesses',w:'Solved letters appear in lower case, unsolved letters stay as capitals so you can see what is left. Run this again after every new guess.',c:'def show(text):\n    return "".join(mapping.get(ch, ch) for ch in text)\n\nprint(show(cipher))'}]};
+G.rail={title:'Build a rail-fence decoder',intro:'The message was written in a zigzag across several rows and read off row by row. This tool works out the zigzag and reverses it.',
+excel:[],py:[PYRUN,{h:'Store the ciphertext',w:'The message goes in a variable.',c:'cipher = '+q},
+{h:'Write the zigzag',w:'The row number goes 0, 1, 2 … down to the bottom rail and back up. Sorting the positions by row gives the order in which the letters were read off.',c:'def rail_decrypt(text, rails):\n    n = len(text)\n    pattern, r, step = [], 0, 1\n    for i in range(n):\n        pattern.append(r)\n        if r == 0: step = 1\n        elif r == rails - 1: step = -1\n        r += step\n    order = sorted(range(n), key=lambda i: pattern[i])\n    out = [""] * n\n    for ch, pos in zip(text, order):\n        out[pos] = ch\n    return "".join(out)'},
+{h:'Try every number of rails',w:'Print the start of each attempt and look for English.',c:'for rails in range(2, 12):\n    print(rails, rail_decrypt(cipher, rails)[:50])'}]};
+return G[kind]||G.freq}
+function openGuide(kind,x,tab){const g=$('guide'),G=GD(kind,x);tab=tab||(G.excel.length?'excel':'py');const st=G[tab];
+g.innerHTML='<p><button class="ghost" id="gb">← Back to the clues</button></p><h1>'+G.title+'</h1><p class="sub">'+G.intro+'</p><div class="row"><button class="'+(tab==='excel'?'':'ghost')+'" data-t="excel">Excel</button><button class="'+(tab==='py'?'':'ghost')+'" data-t="py">Python</button></div>'+
+(st.length?'<ol class="steps">'+st.map((s,i)=>'<li><b>'+s.h+'</b><p>'+s.w+'</p>'+(s.c?'<pre>'+HE(s.c)+'</pre><button class="ghost cp" data-i="'+i+'">Copy</button>':'')+'</li>').join('')+'</ol>':'<p>This cipher doesn’t suit a spreadsheet. Try the Python tab, or work it out by hand on paper.</p>')+'<p class="note">Before you use your tool on the challenge, test it on a short message you encrypted yourself, so you know it works.</p>';
+$('app').hidden=true;g.hidden=false;window.scrollTo(0,0);
+g.querySelector('#gb').onclick=()=>{g.hidden=true;$('app').hidden=false};
+g.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>openGuide(kind,x,b.dataset.t));
+g.querySelectorAll('.cp').forEach(b=>b.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(st[+b.dataset.i].c).then(()=>{b.textContent='Copied'})})}
 let CL=null,CN=0,REV=false,CIPHERC=null,RAWT='';
 async function solveSub(raw,c,rs){const U=raw.toUpperCase(),ws=[];for(const m of U.matchAll(/[A-Z]+/g))ws.push({w:m[0],ap:m.index>0&&/['’‘`]/.test(U[m.index-1])});
 const L=ws.map(o=>o.w.length),mean=L.reduce((a,b)=>a+b,0)/L.length,sd=Math.sqrt(L.reduce((a,b)=>a+(b-mean)**2,0)/L.length),useW=ws.length>=15&&sd>1.2&&mean>=2.5&&mean<=8;
@@ -217,7 +298,7 @@ function mkHints(x,c){const n=c.length,ic=icv(c),m=x.m,d=x.d,dv=[];for(let i=2;i
 const rv=/^reversed/.test(d)?' The text has also been written backwards, so read it from the end first.':'';
 const H=[{t:'Start by counting. Ignoring spaces, the message has <b>'+n+'</b> letters.'+(dv.length?' That divides exactly by '+dv.join(', ')+'. Remember this.':'')},
 {t:'Work out the <b>index of coincidence</b> (IC): the chance that two letters picked at random are the same. Yours is <b>'+ic.toFixed(3)+'</b>. English is about 0.066 and random letters about 0.038. '+(ic>.058?'Yours is close to English, so every letter is treated the same way: either <i>rearranged</i> (transposition) or swapped one-for-one for another letter (simple substitution).':'Yours is well below English, so the letters have probably been <i>swapped</i> for others, using more than one alphabet.')},
-{t:'Frequencies are the codebreaker’s first tool. Paste the ciphertext into the '+A_('frequency-counter-tool/','Frequency counter')+' on the official tools page and compare it with English, where E, T, A, O and N are the most common. The '+A_('','tools page')+' has helpers for Caesar and affine ciphers but nothing for transposition or repeating keywords, so an Excel helper (see a later clue) can fill the gap.'}];
+{t:'Frequencies are the codebreaker’s first tool. Paste the ciphertext into the '+A_('frequency-counter-tool/','Frequency counter')+' on the official tools page and compare it with English, where E, T, A, O and N are the most common. The '+A_('','tools page')+' has helpers for Caesar and affine ciphers but nothing for transposition or repeating keywords, so an Excel helper (see a later clue) can fill the gap.',fq:1}];
 let M=[],K='';
 if(m==='Caesar shift'){M=[{t:'Does the frequency chart look like English with the letters slid along? This is a <b>Caesar shift</b>: every letter moved the same number of places. The '+A_('caesar-cipher-wheel/','Caesar cipher wheel')+' does this.'+rv},{t:'The most common ciphertext letter probably stands for E. How many places along the alphabet is it from E? Use the helper to test your idea.',xl:1}];K='The shift is <b>'+num(/shift (\d+)/,d)+'</b> places.'}
 else if(m==='Atbash'){M=[{t:'Each letter has been swapped with its mirror image in the alphabet (A with Z, B with Y and so on). This is the <b>Atbash</b> cipher.'+rv,xl:1}];K='Replace each letter with its mirror image: A↔Z, B↔Y, C↔X…'}
@@ -228,20 +309,20 @@ if(q[3])M.push({t:'Some blocks are written backwards: block number <b>'+q[2]+'</
 M.push({t:'Then every block is scrambled in exactly the same way. The key is a list of '+k+' numbers, each saying which position of the block to pick next. Try keys in the helper: when the first block starts to read as English, you are close.',xl:1});K='The key is <b>'+q[4]+'</b>.'}
 else if(m==='Grid transposition'){const w=num(/(\d+) columns/,d);M=[{t:'This is a <b>transposition</b>: the letters are right but in the wrong order. Imagine the message written into a grid and read off a different way.'},{t:'The grid has <b>'+w+'</b> columns'+(n%w?'.':' ('+n+' ÷ '+w+' = '+n/w+' rows).'),xl:n%w===0},{t:'The columns are read from '+(/right to left/.test(d)?'right to left.':'left to right.')}];K='Write the ciphertext down '+w+' columns and read across the rows.'}
 else if(m==='Keyed columnar transposition'){const w=num(/(\d+) columns/,d);M=[{t:'This is a <b>transposition</b>: the letters are right but in the wrong order. The message was written in rows and the columns read out in a scrambled order.'},{t:'There are <b>'+w+'</b> columns.',xl:n%w===0}];K='The column order is <b>'+num(/order ([\d-]+)/,d)+'</b>.'}
-else if(m==='Rail fence'){M=[{t:'This is a <b>transposition</b>: the right letters in the wrong order. Picture the message written in a zigzag across several rows, then read off row by row.'+rv},{t:'The zigzag has <b>'+num(/(\d+) rails/,d)+'</b> rows (rails).'}];K='Use '+num(/(\d+) rails/,d)+' rails.'}
+else if(m==='Rail fence'){M=[{t:'This is a <b>transposition</b>: the right letters in the wrong order. Picture the message written in a zigzag across several rows, then read off row by row.'+rv},{t:'The zigzag has <b>'+num(/(\d+) rails/,d)+'</b> rows (rails).',bt:1}];K='Use '+num(/(\d+) rails/,d)+' rails.'}
 else if(m==='Substitution'){const ws=RAWT.toUpperCase().match(/[A-Z]+/g)||[],top=l=>{const q={};ws.filter(w=>w.length===l).forEach(w=>q[w]=(q[w]||0)+1);const e=Object.entries(q).sort((a,b)=>b[1]-a[1])[0];return e?e[0]:''},o1=top(1),o3=top(3);M=[{t:'Each letter has been swapped for another, always the same swap. This is a <b>simple substitution</b> cipher. The '+A_('substitution-tool/','Substitution tool')+' lets you build and test a letter mapping.'}];
 if(o1)M.push({t:'Spaces and punctuation have been kept, so look at word shapes. The commonest one-letter word is “<b>'+o1+'</b>”. In English a one-letter word is almost always A or I.'});
 if(o3)M.push({t:'The commonest three-letter word is “<b>'+o3+'</b>”. Which three-letter word is most common in English? Fill in those three letters everywhere they appear.'});
-M.push({t:'Work from the most common letters (E, T, A, O, I, N) and fill in what you know each time. Short words and apostrophe endings (’S, N’T, ’LL) give you more letters.'});K='The cipher alphabet A to Z becomes <b>'+num(/becomes ([a-z]+)/,d)+'</b>.'}
+M.push({t:'Work from the most common letters (E, T, A, O, I, N) and fill in what you know each time. Short words and apostrophe endings (’S, N’T, ’LL) give you more letters.',bt:1});K='The cipher alphabet A to Z becomes <b>'+num(/becomes ([a-z]+)/,d)+'</b>.'}
 else M=[{t:'No standard cipher fits strongly. Look for repeated letter groups and compare frequencies with English.'}];
 const cr=x.s.t.filter(q=>q[1]).slice(0,4).map(q=>q[0].toLowerCase()).join(' ');
 return H.concat(M,cr?[{t:'The message begins: “<b>'+cr+'</b>…”. Use these words to check your attempt.'}]:[],K?[{t:K}]:[])}
 function clueCard(x){const res=$('res');if(!CL||CL.x!==x){CL={x,h:mkHints(x,CIPHERC)};CN=0}
-const d=document.createElement('div');d.className='card best';
-d.innerHTML='<div class="head"><b>Clues</b><span class="note">'+CN+' of '+CL.h.length+' revealed</span></div><ol class="clues">'+CL.h.slice(0,CN).map(h=>'<li>'+h.t+(h.xl?' <button class="ghost" data-xl="1">Download Excel helper</button>':'')+'</li>').join('')+'</ol><p></p>';
+const cf=confOf(x),d=document.createElement('div');d.className='card best';
+d.innerHTML='<p>The app has decoded the message with about <b>'+cf+'%</b> confidence.'+(cf<50?' That is low, so treat the clues with care.':' Work through the clues to find out how.')+'</p><div class="head"><b>Clues</b><span class="note">'+CN+' of '+CL.h.length+' revealed</span></div><ol class="clues">'+CL.h.slice(0,CN).map(h=>'<li>'+h.t+(h.xl?' <button class="ghost" data-xl="1">Download Excel helper</button> <button class="ghost" data-bt="1">Build your own tool</button>':h.bt?' <button class="ghost" data-bt="1">Build your own tool</button>':'')+(h.fq?' <button class="ghost" data-bt="freq">Build your own frequency tool</button>':'')+'</li>').join('')+'</ol><p></p>';
 const b=document.createElement('button');
 if(CN<CL.h.length){b.textContent=CN?'Next clue':'Give me a clue';b.onclick=()=>{CN++;renderTop()}}else{b.textContent='Show answer';b.onclick=()=>{REV=true;renderTop()}}
-d.lastChild.appendChild(b);d.querySelectorAll('[data-xl]').forEach(z=>z.onclick=()=>excel(x));res.appendChild(d)}
+d.lastChild.appendChild(b);d.querySelectorAll('[data-xl]').forEach(z=>z.onclick=()=>excel(x));d.querySelectorAll('[data-bt]').forEach(z=>z.onclick=()=>openGuide(z.dataset.bt==='freq'?'freq':GK(x.m),x));res.appendChild(d)}
 function excel(x){if(typeof XLSX==='undefined'){$('status').textContent='The spreadsheet library could not load (are you offline?), so the Excel helper is unavailable.';return}
 const c=CIPHERC,n=c.length,m=x.m,d=x.d,E=XLSX.utils.encode_col,C0=['Cipher!$A$2'][0];
 const S=rows=>{const ws={};let R=0,Cc=0;rows.forEach((r,i)=>r.forEach((v,j)=>{if(v===undefined||v==='')return;const a=XLSX.utils.encode_cell({r:i,c:j});ws[a]=(v&&v.f)?{t:'n',f:v.f}:typeof v==='number'?{t:'n',v}:{t:'s',v:String(v)};R=Math.max(R,i);Cc=Math.max(Cc,j)}));ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:R,c:Cc}});return ws};
