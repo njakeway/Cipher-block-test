@@ -7,6 +7,7 @@ A browser-based tool that automatically decodes classical ciphers. Paste in the 
 - Caesar, Atbash, affine and Vigenère (key lengths 2–16), on the text forwards and reversed
 - Simple substitution (any scrambled alphabet), solved by hill-climbing on word shapes and letter patterns. If the text keeps its spaces and punctuation, the decoded text keeps them too
 - Progressive-shift (Trithemius-style) ciphers, where the shift grows by a fixed step at every letter (equivalent to a 26-letter keyword that walks through the alphabet), and longer Vigenère keywords (up to 40 letters)
+- Playing-card ciphers: a run of cards (rank plus suit, X for 10) where each pair of cards gives the grid positions of two letters in two scrambled 4 x 6 grids. The app converts the cards to two interleaved 24-symbol substitutions and solves them, recovering both grids
 - Rail fence
 - Plain grid transposition (widths up to 150)
 - Keyed columnar transposition (column order found by hill-climbing)
@@ -21,6 +22,10 @@ Decoded letters are split into words using a dictionary of about 120,000 English
 ## Accuracy notes
 
 The word splitter was tuned against a letter with a known plaintext and now reproduces its word boundaries exactly. It also builds -ed, -ing, -ly, plural and prefixed forms from base words, restores possessives for names ("Hartford's"), and capitalises titles before names ("Miss Hartford"). Remaining errors are mostly genuine ambiguities (for example "the rest and" versus "there stand") or names the dictionary lacks, which you can add under Extra words.
+
+## Better letter-pattern model
+
+The solvers now score candidate text using letter patterns learned from the built-in dictionary as well as common letter pairs and triples. This made substitution solving much more reliable on short texts (600 letters or more now solve in testing).
 
 ## Student mode and clues
 
