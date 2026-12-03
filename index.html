@@ -156,7 +156,7 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
 async function run(){
 const c=Uint8Array.from((($('in').value||'').toUpperCase().replace(/[^A-Z]/g,'')),ch=>ch.charCodeAt(0)-65),n=c.length;
 const res=$('res'),st=$('status'),bar=$('bar'),go=$('go');res.innerHTML='';REV=false;CL=null;CN=0;CIPHERC=c;RAWT=$('in').value;
-if(n<40){st.textContent='Paste at least 40 letters so there is enough text to test.';return}
+if(n<40&&!parseFrac($('in').value)&&!parseDigits($('in').value)){st.textContent='Paste at least 40 letters so there is enough text to test.';return}
 go.disabled=true;bar.style.visibility='visible';
 const rs=+$('eff').value,mw=+$('mw').value,cands=[];
 const add=(m,d,a)=>cands.push({m,d,a,f:fit(a,800)});
@@ -177,6 +177,8 @@ for(let w=2;w<=mw;w++)jobs.push(['Keyed columnar, '+w+' columns',()=>{const p=cl
 const PAT=[[1,-1],[3,1],[2,1],[2,0],[3,0],[3,2],[4,1]];
 for(const[g,r]of PAT)for(let k=2;k<=Math.min(mw,12);k++)jobs.push(['Block permutation, size '+k+(g>1?' with reversals':''),()=>{const p=climb(q=>blkDec(c,k,q,g,r),k,rs);add('Block permutation',k+'-letter blocks, '+(g>1?'reverse block '+(r+1)+' of every '+g:'no reversal')+', key '+p.map(x=>x+1).join(k>9?'-':''),blkDec(c,k,p,g,r))}]);
 jobs.push(['As entered',()=>add('No cipher','text is already readable',c)]);
+const pdg=parseDigits($('in').value);if(pdg){jobs.length=0;jobs.push(['Polybius-square cipher (a few seconds)',async()=>{cands.push(await solvePoly($('in').value,pdg,rs))}])}
+const fr=parseFrac($('in').value);if(fr&&!parseCards($('in').value)){jobs.length=0;jobs.push(['ADFGVX-style cipher (a few seconds)',async()=>{cands.push(await solveFrac(fr,rs))}])}
 const cd=parseCards($('in').value);if(cd){jobs.length=0;jobs.push(['Playing-card cipher (a few seconds)',async()=>{cands.push(await solveCards(cd,rs))}])}
 for(let i=0;i<jobs.length;i++){st.textContent='Trying: '+jobs[i][0]+'…';bar.firstElementChild.style.width=(100*i/jobs.length)+'%';await tick();await jobs[i][1]()}
 st.textContent='Ranking results…';await tick();
@@ -197,10 +199,10 @@ res.appendChild(el)});const sg=top.length&&!top[0].sub?suggest(top[0].text,top[0
 function resegment(){if(!LAST)return;LAST.forEach(x=>x.s=seg(x.text));LAST.sort((a,b)=>(b.s.cov+b.f*.05)-(a.s.cov+a.f*.05));renderTop()}
 const HE=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const ECOL=i=>{let s='';i++;while(i>0){const r=(i-1)%26;s=String.fromCharCode(65+r)+s;i=Math.floor((i-1)/26)}return s};
-const GK=m=>/^(Caesar|Atbash|Affine)/.test(m)?'shift':m==='Vigenère'?'vig':m==='Progressive shift'?'prog':m==='Playing cards'?'cards':m==='Block permutation'?'blk':/transposition/.test(m)?'grid':m==='Substitution'?'sub':m==='Rail fence'?'rail':'freq';
+const GK=m=>/^(Caesar|Atbash|Affine)/.test(m)?'shift':m==='Vigenère'?'vig':m==='Progressive shift'?'prog':m==='Playing cards'?'cards':m==='ADFGVX-style'?'frac':m==='Polybius square'?'poly':m==='Block permutation'?'blk':/transposition/.test(m)?'grid':m==='Substitution'?'sub':m==='Rail fence'?'rail':'freq';
 function confOf(x){const c=Math.max(0,Math.min(1,(x.s.cov-.35)/.5));return Math.round(3+96*c*c*(3-2*c))}
 const PYRUN={h:'Where to run it',w:'Use a free online Python editor (Google Colab or Replit, for example) or IDLE, which comes with Python from python.org. Paste each block in, press Run, and change the values as you experiment.'};
-function GD(kind,x){const c=CIPHERC,n=c.length,T=toS(c),CS=(RAWT||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/10/g,'X'),NC=CS.length/2,NP=Math.floor(NC/2),q=JSON.stringify(T),d=x?x.d:'',IC='def ic(text):\n    counts = Counter(text)\n    n = len(text)\n    return sum(v*(v-1) for v in counts.values()) / (n*(n-1))';
+function GD(kind,x){const c=CIPHERC,n=c.length,T=toS(c),SY=(RAWT||'').replace(/\s/g,''),FK=+((/(?:block|width) (\d+)/.exec(x&&x.d||'')||[])[1]||7),CS=(RAWT||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/10/g,'X'),NC=CS.length/2,NP=Math.floor(NC/2),q=JSON.stringify(T),d=x?x.d:'',IC='def ic(text):\n    counts = Counter(text)\n    n = len(text)\n    return sum(v*(v-1) for v in counts.values()) / (n*(n-1))';
 const ENG='[8.17,1.49,2.78,4.25,12.7,2.23,2.02,6.09,6.97,.15,.77,4.03,2.41,6.75,7.51,1.93,.1,5.99,6.33,9.06,2.76,.98,2.36,.15,1.97,.07]';
 const G={freq:{title:'Build a frequency and IC counter',intro:'Counting letters is the first step for almost every cipher. This tool shows which letters are common and how close the text is to English.',
 excel:[{h:'Set up the sheet',w:'Paste the ciphertext (letters only) into cell A1. In column D, type the letters A to Z from D2 down to D27.'},
@@ -276,6 +278,23 @@ py:[PYRUN,{h:'Store the cards',w:'Keep the cards in a variable and cut them into
 {h:'Pair the cards',w:'Even-numbered cards are the first card of each pair and odd-numbered cards the second. The second cards run from 36 to 51, so subtract 36. Check the ranges.',c:'A = vals[0::2]\nB = [v - 36 for v in vals[1::2]]\nprint(min(A), max(A), min(B), max(B))'},
 {h:'Split into grid positions',w:'A holds one column number for each letter and B holds one row number for each. // is whole-number division and % is the remainder. Each letter becomes a symbol 0 to 23 (column + 6 × row). If the results look random later, try other ways of splitting A and B.',c:'from collections import Counter\ns1 = [a % 6 + 6 * (b // 4) for a, b in zip(A, B)]\ns2 = [a // 6 + 6 * (b % 4) for a, b in zip(A, B)]\nprint(Counter(s1).most_common())\nprint(Counter(s2).most_common())'},
 {h:'Add guesses and read the message',w:'g1 and g2 map symbol numbers to your guessed letters for the first and second letter of each pair. Start with the commonest symbol in each stream as E, then work on common words. Run the last line again after each new guess.',c:'g1 = {}   # for example g1[5] = "e"\ng2 = {}\nprint("".join(g1.get(x, "?") + g2.get(y, "?") for x, y in zip(s1, s2)))'}]};
+G.frac={title:'Build an ADFGVX-style decoder',intro:'The text is a run of labels, scrambled by a transposition, where each pair of labels stands for one plaintext character. Undo the transposition, turn symbols into labels, pair them up, and solve the substitution.',
+excel:[{h:'Set up the sheet',w:'Paste the ciphertext symbols, with no spaces, into A1. Number them 1 to '+SY.length+' from A4 down (type 1 and 2, select both, drag down to row '+(SY.length+3)+'). Pull out each symbol with this in B4 (fill down).',c:'=MID($A$1,A4,1)'},
+{h:'Undo the block transposition',w:'Type your guess of the order (a list of the numbers 1 to '+FK+', each used once) in D1:'+ECOL(2+FK)+'1. Each symbol is taken from its block, in that order. INT works out which block a symbol is in, MOD where it is within the block. Put this in C4 and fill down.',c:'=INDEX($B$4:$B$'+(SY.length+3)+',INT((A4-1)/'+FK+')*'+FK+'+INDEX($D$1:$'+ECOL(2+FK)+'$1,MOD(A4-1,'+FK+')+1))'},
+{h:'Check the groups of three',w:'When the order is right, every group of three symbols has one of each symbol. In E4 join each group of three (fill down; only every third row is used) and in F4 test it. Put the average of F in G1: it should reach 1 for the correct order.',c:'=IF(MOD(A4-1,3)=0,C4&C5&C6,"")\n=IF(E4="","",IF(AND(C4<>C5,C5<>C6,C4<>C6),1,0))\n=AVERAGE(F4:F'+(SY.length+3)+')'},
+{h:'Turn each group into a label',w:'There are exactly six different groups. List them in K4:K9, then give each group its position (0 to 5) as its label. Put this in H4 and fill down.',c:'=IF(E4="","",MATCH(E4,$K$4:$K$9,0)-1)'},
+{h:'Pair the labels',w:'Pair number j uses the labels of groups 2j-1 and 2j. Number the pairs 1 onwards in M4 down. This gives a symbol number 0 to 35 (6 × first label + second label).',c:'=6*INDEX($H$4:$H$'+(SY.length+3)+',6*M4-5)+INDEX($H$4:$H$'+(SY.length+3)+',6*M4-2)'},
+{h:'Solve the substitution',w:'Count how often each symbol 0 to 35 occurs (COUNTIF), compare with English letter frequencies, and type your guesses in a table. Look up each pair symbol with INDEX and join the letters with TEXTJOIN.'}],
+py:[PYRUN,{h:'Store the symbols and count them',w:'Keep the symbols (no spaces) in a variable and count each kind.',c:'from collections import Counter\nt = '+JSON.stringify(SY)+'\nprint(len(t), Counter(t))'},
+{h:'Undo the block transposition',w:'The symbols were rearranged in blocks of '+FK+'. The function reorders each block; validity checks that every group of three has one of each symbol. Try every possible order on a sample and keep the best.',c:'import itertools\nk = '+FK+'\ndef untranspose(s, order):\n    out = []\n    for b in range(0, len(s) - k + 1, k):\n        block = s[b:b+k]\n        out += [block[p] for p in order]\n    return "".join(out)\ndef validity(s):\n    groups = [s[i:i+3] for i in range(0, len(s) - 2, 3)]\n    return sum(len(set(g)) == 3 for g in groups) / len(groups)\nsample = t[:3 * k * 100]\nbest = max(itertools.permutations(range(k)), key=lambda o: validity(untranspose(sample, o)))\nprint(best, validity(untranspose(sample, best)))\nu = untranspose(t, best)'},
+{h:'Turn groups into labels and pairs',w:'There are six different groups; each is a label 0 to 5. Two labels make a pair, written as one number 0 to 35.',c:'groups = [u[i:i+3] for i in range(0, len(u) - 2, 3)]\nlabel = {g: i for i, g in enumerate(sorted(set(groups)))}\nids = [label[g] for g in groups]\npairs = [ids[i] * 6 + ids[i+1] for i in range(0, len(ids) - 1, 2)]\nprint(len(pairs), "pairs", Counter(pairs).most_common())'},
+{h:'Solve the substitution',w:'Each pair stands for one plaintext letter. Start by guessing the commonest pair is E, then look for common words. Run the last line again after each new guess.',c:'guess = {}   # for example guess[17] = "e"\nprint("".join(guess.get(p, "?") for p in pairs))'}]};
+G.poly={title:'Build a Polybius-square decoder',intro:'The message is written in pairs of digits, each pair giving a row and a column of a grid. This tool splits the pairs, counts them, and shows the message as you add guesses, keeping the spaces and punctuation.',
+excel:[],py:[PYRUN,{h:'Store the message',w:'Keep the ciphertext in a variable, exactly as it is.',c:'import re\nfrom collections import Counter\ncipher = '+JSON.stringify(RAWT||'')+'\ntokens = re.findall(r"\\d+", cipher)\nprint(len(tokens), "groups of digits")'},
+{h:'Cut each group into pairs',w:'Each pair of digits is one symbol. Check that every group has an even number of digits and count how often each pair occurs.',c:'pairs = [t[i:i+2] for t in tokens for i in range(0, len(t), 2)]\nprint(all(len(t) % 2 == 0 for t in tokens))\nprint(len(pairs), Counter(pairs).most_common())'},
+{h:'Look at the word shapes',w:'Spaces and punctuation are kept, so words survive. Print some groups as lists of pairs: one-pair words are A or I, and the commonest three-pair word is probably THE.',c:'for t in tokens[:25]:\n    print([t[i:i+2] for i in range(0, len(t), 2)])\nprint(Counter(t for t in tokens if len(t) == 2).most_common())'},
+{h:'Add guesses and read the message',w:'guess maps a pair to a letter. Unknown pairs show as the pair itself in brackets, so you can see what is left. Start with the commonest pair as E and work out words. Run this again after each new guess.',c:'guess = {}   # for example guess["22"] = "i"\ndef show(m):\n    out = ""\n    for i in range(0, len(m.group()), 2):\n        p = m.group()[i:i+2]\n        out += guess.get(p, "[" + p + "]")\n    return out\nprint(re.sub(r"\\d+", show, cipher))'},
+{h:'A tip: the grid',w:'The 5 × 5 square is filled from a keyword and then the rest of the alphabet (I and J share a cell). Once you know a few letters you can often work out the keyword, which fills in the others.'}]};
 const raw=RAWT||T,qr=JSON.stringify(raw),Nr=raw.length;
 G.sub={title:'Build a substitution helper',intro:'Every letter was swapped for another, always the same swap. This tool lets you type guesses into a table and see the message update, with unsolved letters left as they are.',
 excel:[{h:'Make the mapping table',w:'In column D, type the letters A to Z from D2 down to D27. Column E is for your guesses: leave it empty to start, then type a letter (such as t) beside each cipher letter you work out.'},
@@ -317,6 +336,57 @@ if(best&&best.f>1.8)break}
 if(!best)return{m:'Playing cards',d:'no layout found',a:new Uint8Array(40),f:0};
 const gr=k=>[0,1,2,3].map(r=>[0,1,2,3,4,5].map(c=>String.fromCharCode(65+best.keys[k][c+6*r])).join('')).join('/');
 best.d='layout '+best.ly+', deck '+best.su+', grid1 '+gr(0)+', grid2 '+gr(1);return best}
+function parseFrac(raw){const t=raw.replace(/\s/g,'');if(t.length<300)return null;const D=[...new Set(t)];
+if(D.length===3&&t.length%3===0&&!D.some(ch=>/[A-Za-z0-9]/.test(ch)))return{kind:'needle',t,D};
+const u=t.toUpperCase(),E=[...new Set(u)];if(E.length>=5&&E.length<=6&&E.every(ch=>/[A-Z]/.test(ch))&&u.length%2===0)return{kind:'labels',t:u,D:E};return null}
+function* heap(n){const a=[...Array(n).keys()],c=new Array(n).fill(0);yield a.slice();let i=0;while(i<n){if(c[i]<i){if(i%2===0)[a[0],a[i]]=[a[i],a[0]];else[a[c[i]],a[i]]=[a[i],a[c[i]]];yield a.slice();c[i]++;i=0}else{c[i]=0;i++}}}
+function pairCodes(ids,nl){const P=[];for(let i=0;i+1<ids.length;i+=2)P.push(ids[i]*nl+ids[i+1]);const cnt=new Map();P.forEach(x=>cnt.set(x,(cnt.get(x)||0)+1));const ord=[...cnt.keys()].sort((a,b)=>cnt.get(b)-cnt.get(a)),code=new Map();ord.forEach((x,i)=>code.set(x,Math.min(i,25)));return{c:Uint8Array.from(P,x=>code.get(x)),np:P.length,nd:cnt.size}}
+function icOf(a){const m=new Map();a.forEach(x=>m.set(x,(m.get(x)||0)+1));let s=0;m.forEach(v=>s+=v*(v-1));return s/(a.length*(a.length-1))}
+async function solveFrac(fr,rs){let ids,desc;
+if(fr.kind==='needle'){const s=Uint8Array.from(fr.t,ch=>fr.D.indexOf(ch)),n=s.length;let found=null;
+const valid=(p,k,lim)=>{const u=new Uint8Array(lim);for(let b=0;b+k<=lim;b+=k)for(let i=0;i<k;i++)u[b+i]=s[b+p[i]];let ok=0;for(let i=0;i+3<=lim;i+=3)if(u[i]!==u[i+1]&&u[i+1]!==u[i+2]&&u[i]!==u[i+2])ok++;return ok/(lim/3)};
+for(let k=2;k<=12&&!found;k++){const lim=Math.min(Math.floor(n/(3*k)),100)*3*k;if(lim<3*k*4)break;let bv=0,bp=null;
+if(k<=8){for(const p of heap(k)){const v=valid(p,k,lim);if(v>bv){bv=v;bp=p}if(v>.995)break}}
+else{for(let r=0;r<40&&bv<.98;r++){const p=shuffle([...Array(k).keys()]);let v=valid(p,k,lim),imp=true;while(imp){imp=false;for(let i=0;i<k-1;i++)for(let j=i+1;j<k;j++){[p[i],p[j]]=[p[j],p[i]];const w=valid(p,k,lim);if(w>v){v=w;imp=true}else[p[i],p[j]]=[p[j],p[i]]}}if(v>bv){bv=v;bp=p.slice()}}}
+if(bv>.98)found={k,p:bp};await tick()}
+if(!found)return{m:'ADFGVX-style',d:'no block order found',a:new Uint8Array(40),f:0};
+const{k,p}=found,u=new Uint8Array(n);for(let b=0;b+k<=n;b+=k)for(let i=0;i<k;i++)u[b+i]=s[b+p[i]];for(let i=Math.floor(n/k)*k;i<n;i++)u[i]=s[i];
+const tr=[];for(let i=0;i+3<=n;i+=3)tr.push(u[i]+','+u[i+1]+','+u[i+2]);const lab=[...new Set(tr)].sort();ids=tr.map(x=>lab.indexOf(x));
+desc='needle symbols, block '+k+', order '+p.map(x=>x+1).join('-')}
+else{const L=Uint8Array.from(fr.t,ch=>fr.D.indexOf(ch)),nl=fr.D.length;let best={ic:0};
+const pic=u=>icOf(Array.from({length:Math.floor(Math.min(u.length,2400)/2)},(_,i)=>u[2*i]*nl+u[2*i+1]));
+for(let k=2;k<=8;k++){for(const p of heap(k)){const u=Uint8Array.from(L);for(let b=0;b+k<=L.length;b+=k)for(let i=0;i<k;i++)u[b+i]=L[b+p[i]];const v=pic(u);if(v>best.ic)best={ic:v,u,d:'letter labels, block '+k+', order '+p.map(x=>x+1).join('-')}}await tick()}
+for(let w=2;w<=14;w++){let q={ic:0};if(w<=8){for(const p of heap(w)){const u=colDec(L,w,p),v=pic(u);if(v>q.ic)q={ic:v,p:p.slice(),u}}}else q=climbIC(L,w,nl,pic);if(q.ic>best.ic)best={ic:q.ic,u:q.u,d:'letter labels, columnar width '+w+', order '+q.p.map(x=>x+1).join('-')};await tick()}
+if(!best.u||best.ic<.045)return{m:'ADFGVX-style',d:'no transposition found',a:new Uint8Array(40),f:0};ids=Array.from(best.u);desc=best.d}
+const pc=pairCodes(ids,fr.kind==='needle'?6:fr.D.length),L2=toS(pc.c),r=await solveSub(L2,pc.c,rs);r.m='ADFGVX-style';r.d=desc+', '+pc.np+' pairs ('+pc.nd+' different)';return r}
+function climbIC(L,w,nl,pic){let best={ic:0};for(let r=0;r<24;r++){const p=shuffle([...Array(w).keys()]);let v=pic(colDec(L,w,p)),imp=true;while(imp){imp=false;for(let i=0;i<w-1;i++)for(let j=i+1;j<w;j++){[p[i],p[j]]=[p[j],p[i]];const t=pic(colDec(L,w,p));if(t>v){v=t;imp=true}else[p[i],p[j]]=[p[j],p[i]]}}if(v>best.ic)best={ic:v,p:p.slice(),u:colDec(L,w,p)}}return best}
+function fracHints(x){const t=RAWT.replace(/\s/g,''),D=[...new Set(t.toUpperCase())],n=t.length,d=x.d,needle=/needle/.test(d),k=num(/(?:block|width) (\d+)/,d),ord=num(/order ([\d-]+)/,d),T='https://www.cipherchallenge.org/tools/';
+const cr=x.s.t.filter(q=>q[1]).slice(0,5).map(q=>q[0].toLowerCase()).join(' '),crib=cr?{t:'The message begins: “<b>'+cr+'</b>…”. Use it to check your work.'}:{t:'Check your result against English word patterns as you go.'};
+const tail=[{t:'Once the labels are in the right order, pair them up: the first label of a pair gives a row and the second a column of a 6 × 6 square of letters and digits. So every <b>pair</b> of labels is one plaintext character, which makes this a simple substitution with up to 36 symbols. Count the pairs, then solve it with frequency analysis (E, T, A, O are commonest).',bt:1},crib,{t:'The rearrangement order is <b>'+ord+'</b>. After undoing it and pairing the labels, a simple substitution of pairs gives the message; the square is the key to that substitution (it is filled from a keyword).'}];
+if(needle)return[{t:'The ciphertext uses only <b>'+D.length+'</b> different symbols ('+[...new Set(t)].join(' ')+') and has <b>'+n+'</b> of them. Count how many times each one appears.'},
+{t:'Each symbol appears exactly <b>'+(n/3)+'</b> times. That happens when the text is made of groups of three containing one of each symbol. Three different symbols can be arranged in 3 × 2 × 1 = <b>6</b> ways. Which classic cipher uses six labels?'},
+{t:'ADFGVX uses six labels (A, D, F, G, V, X). A telegraph with three needles that each lean left, right or stay upright, never the same way twice, can send six different signals, so each label has become a group of three symbols.'},
+{t:'Cutting the text straight into groups of three gives far more than six different groups. The symbols were rearranged first, in short blocks, before sending. Rearranging in blocks is called a <b>block (period) transposition</b>.'},
+{t:'The blocks are <b>'+k+'</b> symbols long. Undo the rearrangement until every group of three has one of each symbol: a correct order makes <b>every</b> group valid.',bt:1}].concat(tail);
+return[{t:'The ciphertext uses only <b>'+D.length+'</b> different letters ('+D.join(' ')+') and has <b>'+n+'</b> of them. Which classic cipher uses just six letters?'},
+{t:'ADFGVX (or ADFGX) writes each plaintext character as a pair of labels, then scrambles the labels with a transposition. The labels look like random letters but pair up into a substitution.'},
+{t:'The scrambling here is a <b>'+(/columnar/.test(d)?'columnar':'block')+' transposition</b> of width/size <b>'+k+'</b>. Undoing it should make pairs of labels repeat in a pattern like English letter frequencies.',bt:1}].concat(tail)}
+function parseDigits(raw){const toks=raw.match(/\d+/g);if(!toks||toks.length<15)return null;if(toks.some(x=>x.length%2))return null;const ds=[...new Set(toks.join(''))].sort();if(ds.length<4||ds.length>6)return null;const nonsp=raw.replace(/\s/g,'').length;if(toks.join('').length<.6*nonsp)return null;
+const prs=toks.flatMap(x=>x.match(/../g)),cnt=new Map();prs.forEach(p=>cnt.set(p,(cnt.get(p)||0)+1));if(cnt.size>26)return null;return{ds,cnt}}
+async function solvePoly(raw,pd,rs){const ord=[...pd.cnt.keys()].sort((a,b)=>pd.cnt.get(b)-pd.cnt.get(a)),code=new Map(ord.map((p,i)=>[p,i]));
+const txt=raw.replace(/\d+/g,m=>m.match(/../g).map(p=>String.fromCharCode(65+code.get(p))).join('')),letters=txt.toUpperCase().replace(/[^A-Z]/g,''),c=Uint8Array.from(letters,ch=>ch.charCodeAt(0)-65);
+const r=await solveSub(txt,c,rs),map=new Map();let i=0;for(const m of raw.match(/\d+/g))for(const p of m.match(/../g)){if(!map.has(p))map.set(p,String.fromCharCode(65+r.a[i]));i++}
+const ds=pd.ds,grid=ds.map(a=>ds.map(b=>map.get(a+b)||'.').join('')).join('/');r.m='Polybius square';r.d='digit pairs from '+ds.join('')+', '+pd.cnt.size+' different pairs, grid '+grid;return r}
+function polyHints(x){const t=RAWT,toks=t.match(/\d+/g)||[],ds=[...new Set(toks.join(''))].sort(),nd=num(/, (\d+) different/,x.d),grid=num(/grid ([A-Z.\/]+)/,x.d),T='https://www.cipherchallenge.org/tools/';
+const one={};toks.filter(w=>w.length===2).forEach(w=>one[w]=(one[w]||0)+1);const o1=Object.entries(one).sort((a,b)=>b[1]-a[1])[0];
+const cr=x.s&&x.sub?x.sub.replace(/[^a-z' ]/gi,' ').split(/\s+/).filter(Boolean).slice(0,6).join(' '):'';
+return[{t:'The ciphertext contains only the digits <b>'+ds.join(' ')+'</b>, with spaces and punctuation left in place. Count the digits in each “word”.'},
+{t:'Every group of digits has an <b>even</b> length, so the digits come in <b>pairs</b>. One pair is one symbol, which means each word is half as long as it looks.'},
+{t:'With '+ds.length+' different digits there are '+ds.length+' × '+ds.length+' = '+(ds.length*ds.length)+' possible pairs: about the size of the alphabet. This is a <b>Polybius square</b>: the first digit of a pair is a row and the second a column of a grid of letters. Here <b>'+nd+'</b> different pairs actually occur (a 5 × 5 square has I and J sharing a cell).'},
+{t:'The grid has been scrambled using a keyword, so what remains is a <b>simple substitution</b> with the spaces kept. Count each pair and compare with English frequencies; the '+'<a href="'+T+'substitution-tool/" target="_blank" rel="noopener">BOSS Substitution tool</a> will help once the pairs are written as letters.',bt:1},
+o1?{t:'Spaces survive, so look at word shapes. The commonest one-symbol word is the pair “<b>'+o1[0]+'</b>” (it appears '+o1[1]+' times). In English a one-letter word is almost always A or I. Then look for three-symbol words like THE and AND.'}:{t:'Spaces survive, so look at word shapes: one-symbol words are A or I; three-symbol words are often THE or AND.'},
+cr?{t:'The message begins: “<b>'+cr+'</b>…”. Use it to check your table.'}:{t:'Check your table against English word patterns as you go.'},
+{t:'The square, row by row (rows and columns numbered in order of the digits above), is <b>'+grid.split('/').join(' ')+'</b> (a dot marks a cell whose letter never appears in the message).'}]}
 let CL=null,CN=0,REV=false,CIPHERC=null,RAWT='';
 async function solveSub(raw,c,rs){const U=raw.toUpperCase(),ws=[];for(const m of U.matchAll(/[A-Z]+/g))ws.push({w:m[0],ap:m.index>0&&/['’‘`]/.test(U[m.index-1])});
 const L=ws.map(o=>o.w.length),mean=L.reduce((a,b)=>a+b,0)/L.length,sd=Math.sqrt(L.reduce((a,b)=>a+(b-mean)**2,0)/L.length),useW=ws.length>=15&&sd>1.2&&mean>=2.5&&mean<=8;
@@ -351,7 +421,7 @@ return[{t:'This is not made of letters but of <b>playing cards</b>: each token i
 {t:'Give each letter a symbol number (column + 6 × row, so 0 to 23). Letters in odd positions come from one scrambled grid and letters in even positions from another, so this is <b>two interleaved simple substitutions</b> of 24 symbols each. Count the symbols in each stream separately and compare with English frequencies.'},
 cr?{t:'The message begins: “<b>'+cr+'</b>…”. Use it to check your grids.'}:{t:'Check your result against English word patterns as you go.'},
 {t:'The two grids, row by row (top to bottom, each row has 6 letters), are <b>grid 1: '+g1.split('/').join(' ')+'</b> and <b>grid 2: '+g2.split('/').join(' ')+'</b>. (Grid 1 decodes the first letter of each pair and grid 2 the second; the cell number is column + 6 × row.)'}]}
-function mkHints(x,c){if(x.m==='Playing cards')return cardHints(x);const n=c.length,ic=icv(c),m=x.m,d=x.d,dv=[];for(let i=2;i<=40;i++)if(n%i===0)dv.push(i);
+function mkHints(x,c){if(x.m==='Playing cards')return cardHints(x);if(x.m==='ADFGVX-style')return fracHints(x);if(x.m==='Polybius square')return polyHints(x);const n=c.length,ic=icv(c),m=x.m,d=x.d,dv=[];for(let i=2;i<=40;i++)if(n%i===0)dv.push(i);
 const rv=/^reversed/.test(d)?' The text has also been written backwards, so read it from the end first.':'';
 const H=[{t:'Start by counting. Ignoring spaces, the message has <b>'+n+'</b> letters.'+(dv.length?' That divides exactly by '+dv.join(', ')+'. Remember this.':'')},
 {t:'Work out the <b>index of coincidence</b> (IC): the chance that two letters picked at random are the same. Yours is <b>'+ic.toFixed(3)+'</b>. English is about 0.066 and random letters about 0.038. '+(ic>.058?'Yours is close to English, so every letter is treated the same way: either <i>rearranged</i> (transposition) or swapped one-for-one for another letter (simple substitution).':'Yours is well below English, so the letters have probably been <i>swapped</i> for others, using more than one alphabet.')},
@@ -421,7 +491,7 @@ el.querySelector('button').onclick=e=>{navigator.clipboard&&navigator.clipboard.
 res.innerHTML='';res.appendChild(el);st.textContent='';}
 $('dk').onclick=()=>known(false);$('ek').onclick=()=>known(true);
 function setCW(){CUST=new Map();PROPC=new Set();($('cw').value||'').split(/[\s,;]+/).filter(Boolean).forEach(w=>{const u=w.toUpperCase().replace(/[^A-Z]/g,'');if(u){CUST.set(u,1.6);if(/^[A-Z]/.test(w))PROPC.add(u)}})}
-const DEF='Eli, Rallis, Syros, Trikoupis, Piraeus, Cassel, Rosvardakis, Marseille, Fournier, Athens, Vandiver, Hartford, Monarch, Technicolor';try{const v=localStorage.getItem('cs-words');$('cw').value=v===null?DEF:v}catch(e){$('cw').value=DEF}
+const DEF='Eli, Vardakis, Albert, Rallis, Syros, Trikoupis, Piraeus, Cassel, Rosvardakis, Marseille, Fournier, Athens, Vandiver, Hartford, Monarch, Technicolor';try{const v=localStorage.getItem('cs-words');$('cw').value=v===null?DEF:v}catch(e){$('cw').value=DEF}
 $('aw').onclick=()=>{try{localStorage.setItem('cs-words',$('cw').value)}catch(e){}setCW();resegment()};setCW();
 $('pc').onchange=()=>{if(LAST)renderTop()};
 $('st').onchange=()=>{if(LAST){REV=false;renderTop()}};

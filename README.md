@@ -8,6 +8,8 @@ A browser-based tool that automatically decodes classical ciphers. Paste in the 
 - Simple substitution (any scrambled alphabet), solved by hill-climbing on word shapes and letter patterns. If the text keeps its spaces and punctuation, the decoded text keeps them too
 - Progressive-shift (Trithemius-style) ciphers, where the shift grows by a fixed step at every letter (equivalent to a 26-letter keyword that walks through the alphabet), and longer Vigenère keywords (up to 40 letters)
 - Playing-card ciphers: a run of cards (rank plus suit, X for 10) where each pair of cards gives the grid positions of two letters in two scrambled 4 x 6 grids. The app converts the cards to two interleaved 24-symbol substitutions and solves them, recovering both grids
+- ADFGVX-style ciphers: three-symbol "needle" text (such as \ / |) or six-letter ADFGVX/ADFGX text. The app finds the block or columnar transposition itself, turns triples/letters into labels, pairs them and solves the substitution (tested on Challenge 10B)
+- Polybius-square ciphers written as pairs of digits (such as 21 54 32), keeping spaces and punctuation, with the keyed grid recovered
 - Rail fence
 - Plain grid transposition (widths up to 150)
 - Keyed columnar transposition (column order found by hill-climbing)
