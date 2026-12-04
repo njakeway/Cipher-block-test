@@ -10,6 +10,7 @@ A browser-based tool that automatically decodes classical ciphers. Paste in the 
 - Playing-card ciphers: a run of cards (rank plus suit, X for 10) where each pair of cards gives the grid positions of two letters in two scrambled 4 x 6 grids. The app converts the cards to two interleaved 24-symbol substitutions and solves them, recovering both grids
 - ADFGVX-style ciphers: three-symbol "needle" text (such as \ / |) or six-letter ADFGVX/ADFGX text. The app finds the block or columnar transposition itself, turns triples/letters into labels, pairs them and solves the substitution (tested on Challenge 10B)
 - Polybius-square ciphers written as pairs of digits (such as 21 54 32), keeping spaces and punctuation, with the keyed grid recovered
+- Bifid ciphers written as digits (for example groups like 22211 45125): the app finds the block period itself, undoes the row/column mixing and solves the keyed 5 x 5 square (also plain digit-pair Polybius without spaces)
 - Rail fence
 - Plain grid transposition (widths up to 150)
 - Keyed columnar transposition (column order found by hill-climbing)
@@ -31,7 +32,7 @@ The solvers now score candidate text using letter patterns learned from the buil
 
 ## Student mode and clues
 
-Student mode is on by default (untick it for the full answer straight away). It also shows how confident the app is, for example "The app has decoded the message with about 99% confidence" (based on how much of the decoded text forms known English words). The app finds the answer but hides it, then gives clues one at a time (letter count, index of coincidence, which official BOSS tools to use, the type of cipher, its parameters, the first few words and finally the key). After the last clue a **Show answer** button appears.
+Student mode shows the type of cipher (for example “Bifid cipher, written as digits”) under the confidence figure; untick **Show cipher type** to hide it. Student mode is on by default (untick it for the full answer straight away). It also shows how confident the app is, for example "The app has decoded the message with about 99% confidence" (based on how much of the decoded text forms known English words). The app finds the answer but hides it, then gives clues one at a time (letter count, index of coincidence, which official BOSS tools to use, the type of cipher, its parameters, the first few words and finally the key). After the last clue a **Show answer** button appears.
 
 Clues that mention a tool also offer **Build your own tool**: a step-by-step walkthrough (Excel and Python tabs) for the cipher in question, explaining what each formula or line of code does. The frequency clue offers a guide to building a frequency and IC counter.
 
