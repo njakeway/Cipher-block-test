@@ -64,7 +64,7 @@ input.f[type=number]{width:4em}
 <div class="bar" id="bar"><i></i></div>
 <div id="status"></div>
 <div id="res"></div>
-<p class="note">Methods tested: Caesar, Atbash, affine, Vigenère (key lengths 2–16), rail fence, plain and keyed columnar transposition, and repeated block permutations, with or without reversed blocks. If you already know the key, use the panel above. Everything runs in your browser. English only.</p>
+<p class="note">Methods tested: Caesar, Atbash, affine, Vigenère and Beaufort (key lengths 2–40), Bifid written as letters, rail fence, plain and keyed columnar transposition, and repeated block permutations, with or without reversed blocks. If you already know the key, use the panel above. Everything runs in your browser. English only.</p>
 </main>
 <main id="guide" hidden></main>
 <script>
@@ -171,6 +171,7 @@ const inv={1:1,3:9,5:21,7:15,9:3,11:19,15:7,17:23,19:11,21:5,23:17,25:25};
 for(const a in inv)for(let b=0;b<26;b++)add('Affine',tag+'a='+a+', b='+b,src.map(x=>(inv[a]*(x+26-b))%26));
 for(let st=1;st<26;st++)for(let s0=0;s0<26;s0++)add('Progressive shift',tag+'start shift '+s0+', +'+st+' each letter',src.map((x,i)=>(((x-s0-st*i)%26)+26)%26));
 for(let L=2;L<=40;L++){const[o,k]=vig(src,L);add('Vigenère',tag+'key “'+k+'”',o)}
+for(let L=2;L<=40;L++){const[o,k]=vig(src.map(x=>25-x),L);add('Beaufort',tag+'key “'+k.split('').map(ch=>String.fromCharCode(90-(ch.charCodeAt(0)-65))).join('')+'”',o)}
 for(let r=2;r<=Math.min(40,n>>1);r++)add('Rail fence',tag+r+' rails',rail(src,r));
 }}]);
 jobs.push(['Plain grids',()=>{for(let w=2;w<=Math.min(150,n>>1);w++){const id=[...Array(w).keys()];add('Grid transposition',w+' columns, read down',colDec(c,w,id));add('Grid transposition',w+' columns, right to left',colDec(c,w,id.slice().reverse()))}}]);
@@ -178,6 +179,7 @@ for(let w=2;w<=mw;w++)jobs.push(['Keyed columnar, '+w+' columns',()=>{const p=cl
 const PAT=[[1,-1],[3,1],[2,1],[2,0],[3,0],[3,2],[4,1]];
 for(const[g,r]of PAT)for(let k=2;k<=Math.min(mw,12);k++)jobs.push(['Block permutation, size '+k+(g>1?' with reversals':''),()=>{const p=climb(q=>blkDec(c,k,q,g,r),k,rs);add('Block permutation',k+'-letter blocks, '+(g>1?'reverse block '+(r+1)+' of every '+g:'no reversal')+', key '+p.map(x=>x+1).join(k>9?'-':''),blkDec(c,k,p,g,r))}]);
 jobs.push(['As entered',()=>add('No cipher','text is already readable',c)]);
+if(n>=200&&!c.includes(9)&&icv(c)<.058)jobs.push(['Bifid, written as letters (a few seconds)',async()=>{cands.push(await solveBifidLetters(c,rs))}]);
 const dsm=parseDigitStream($('in').value);if(dsm){jobs.length=0;jobs.push(['Digit-square cipher (a few seconds)',async()=>{cands.push(await solveDigitStream(dsm,rs))}])}
 const pdg=parseDigits($('in').value);if(pdg){jobs.length=0;jobs.push(['Polybius-square cipher (a few seconds)',async()=>{cands.push(await solvePoly($('in').value,pdg,rs))}])}
 const fr=parseFrac($('in').value);if(fr&&!parseCards($('in').value)){jobs.length=0;jobs.push(['ADFGVX-style cipher (a few seconds)',async()=>{cands.push(await solveFrac(fr,rs))}])}
@@ -418,6 +420,40 @@ return[{t:'The ciphertext is only the digits <b>'+ds.join(' ')+'</b>, <b>'+n+'</
 {t:'This is a <b>Bifid cipher</b> written as digits. Each letter becomes its row and column digits. For each block of '+per+' letters, all the row digits are written first and then all the column digits, and the result is read off in pairs. There is no standard tool on the official tools page for this.',bt:1},
 {t:'To undo it, cut the digits into blocks of <b>'+(2*per)+'</b> (the last block may be shorter). In each block, the first half are rows and the second half are columns: pair the 1st row digit with the 1st column digit, the 2nd with the 2nd, and so on.'},
 {t:'After that every pair is a letter in the 25-cell square, and the whole thing is a simple substitution with no spaces. Count the pairs, solve by frequency analysis and word patterns, and then look at the square: it is filled from a keyword.'},crib,sq]}
+const BLET=[...Array(26).keys()].filter(v=>v!==9);
+function bifLDec(c,sq,p,m){const pos=bifLDec.pos||(bifLDec.pos=new Int8Array(26));pos.fill(-1);for(let i=0;i<25;i++)pos[sq[i]]=i;
+const o=new Uint8Array(m),fl=new Uint8Array(2*p);
+for(let b=0;b<m;b+=p){const q=Math.min(p,m-b);for(let k=0;k<q;k++){const v=pos[c[b+k]];fl[2*k]=(v/5)|0;fl[2*k+1]=v%5}for(let k=0;k<q;k++)o[b+k]=sq[fl[k]*5+fl[q+k]]}return o}
+function bifLPeriod(c){const n=c.length,seen=new Map(),dist=[];for(let i=0;i+5<=n;i++){const k=(((c[i]*26+c[i+1])*26+c[i+2])*26+c[i+3])*26+c[i+4];if(seen.has(k))dist.push(i-seen.get(k));seen.set(k,i)}
+if(dist.length<4)return null;const fr={};let mx=0;for(let p=2;p<=60;p++){fr[p]=dist.filter(d=>d%p===0).length/dist.length;if(fr[p]>mx)mx=fr[p]}
+if(mx<.7)return null;for(let p=60;p>=2;p--)if(fr[p]>=.9*mx&&fr[p]>=.7)return p;return null}
+function bifLMut(s){const m=s.slice(),r=Math.random();
+if(r<.6){const a=Math.random()*25|0,b=Math.random()*25|0;[m[a],m[b]]=[m[b],m[a]]}
+else if(r<.75){const a=Math.random()*5|0,b=Math.random()*5|0;for(let k=0;k<5;k++)[m[a*5+k],m[b*5+k]]=[m[b*5+k],m[a*5+k]]}
+else if(r<.9){const a=Math.random()*5|0,b=Math.random()*5|0;for(let k=0;k<5;k++)[m[k*5+a],m[k*5+b]]=[m[k*5+b],m[k*5+a]]}
+else{const a=Math.random()*25|0,b=Math.random()*25|0,[v]=m.splice(a,1);m.splice(b,0,v)}return m}
+const BIFL_OK=2.2;
+async function bifLClimb(c,p,R,stop){const n=c.length,m=Math.min(n,Math.max(p,Math.floor(900/p)*p));let best={f:-1e9,sq:null};
+for(let r=0;r<R;r++){let sq=shuffle(BLET.slice()),s=fit(bifLDec(c,sq,p,m)),stale=0,it=0;
+while(stale<1500){const q=bifLMut(sq),t=fit(bifLDec(c,q,p,m));if(t>s){s=t;sq=q;stale=0}else stale++;if(++it%500===0)await tick()}
+if(s>best.f)best={f:s,sq:sq.slice()};if(stop&&best.f>=BIFL_OK)break}
+return best}
+async function solveBifidLetters(c,rs){const n=c.length,R=Math.max(10,rs*3);let per=bifLPeriod(c),b=null;
+if(per){per=Math.min(per,n);b=await bifLClimb(c,per,R,true)}
+if(!b||b.f<BIFL_OK){const ps=[];for(let p=2;p<=14;p++)ps.push(p);if(n<=600)ps.push(n);let bp=0,bs=-1e9;
+for(const p of ps){const t=await bifLClimb(c,p,2,false);if(t.f>bs){bs=t.f;bp=p}}
+const t=await bifLClimb(c,bp,R,true);if(!b||t.f>b.f){b=t;per=bp}}
+const a=bifLDec(c,b.sq,per,n),L=b.sq.map(v=>String.fromCharCode(65+v)).join(''),g=[0,1,2,3,4].map(r=>L.slice(r*5,r*5+5)).join('/');
+return{m:'Bifid (letters)',d:'period '+per+', square '+g,a,f:fit(a,800),per}}
+function bifLetHints(x){const t=RAWT.toUpperCase().replace(/[^A-Z]/g,''),n=t.length,per=num(/period (\d+)/,x.d),grid=num(/square ([A-Z\/]+)/,x.d),ic=icv(CIPHERC);
+const cr=x.s.t.filter(q=>q[1]).slice(0,5).map(q=>q[0].toLowerCase()).join(' '),crib=cr?{t:'The message begins: “<b>'+cr+'</b>…”. Use it to check your square.'}:{t:'Check your result against English word patterns as you go.'};
+return[{t:'Start by counting. The message has <b>'+n+'</b> letters'+(n%5===0?', which is exactly '+n/5+' groups of five (the groups probably mean nothing).':'.')+' Count the different letters used: there are only <b>25</b>, and J never appears.'},
+{t:'Work out the <b>index of coincidence</b> (IC). Yours is <b>'+ic.toFixed(3)+'</b>. English is about 0.066 and random letters about 0.038. It is too low for a simple substitution or a transposition, but not as flat as a long repeating keyword.'},
+{t:'Look for repeated groups of letters and measure the gaps between them. Every gap is a multiple of <b>'+per+'</b>. A cipher that works in blocks of '+per+' letters would do this: identical blocks of plaintext give identical blocks of ciphertext.'},
+{t:'No J, 25 letters and blocks: this is a <b>Bifid cipher</b>. The letters sit in a 5 × 5 square (I and J share a cell), and each letter becomes a row number and a column number.',bt:0},
+{t:'In each block of '+per+' letters, all the row numbers are written first and then all the column numbers. The numbers are read off in pairs and turned back into letters. This mixes every letter of a block with the others.'},
+{t:'To undo it you need the square. For each ciphertext letter in a block write down its row and column, put all the numbers in one line, then read the first half as rows and the second half as columns. You will not know the square at first, so try squares and score how English the result looks, keeping the best changes.'},
+crib,{t:'The 5 × 5 square, row by row, is <b>'+grid.split('/').join(' ')+'</b>. Several different squares can decode the message the same way, so yours may not match the original key square, but it reads the same.'}]}
 let CL=null,CN=0,REV=false,CIPHERC=null,RAWT='';
 async function solveSub(raw,c,rs){const U=raw.toUpperCase(),ws=[];for(const m of U.matchAll(/[A-Z]+/g))ws.push({w:m[0],ap:m.index>0&&/['’‘`]/.test(U[m.index-1])});
 const L=ws.map(o=>o.w.length),mean=L.reduce((a,b)=>a+b,0)/L.length,sd=Math.sqrt(L.reduce((a,b)=>a+(b-mean)**2,0)/L.length),useW=ws.length>=15&&sd>1.2&&mean>=2.5&&mean<=8;
@@ -452,7 +488,7 @@ return[{t:'This is not made of letters but of <b>playing cards</b>: each token i
 {t:'Give each letter a symbol number (column + 6 × row, so 0 to 23). Letters in odd positions come from one scrambled grid and letters in even positions from another, so this is <b>two interleaved simple substitutions</b> of 24 symbols each. Count the symbols in each stream separately and compare with English frequencies.'},
 cr?{t:'The message begins: “<b>'+cr+'</b>…”. Use it to check your grids.'}:{t:'Check your result against English word patterns as you go.'},
 {t:'The two grids, row by row (top to bottom, each row has 6 letters), are <b>grid 1: '+g1.split('/').join(' ')+'</b> and <b>grid 2: '+g2.split('/').join(' ')+'</b>. (Grid 1 decodes the first letter of each pair and grid 2 the second; the cell number is column + 6 × row.)'}]}
-function mkHints(x,c){if(x.m==='Playing cards')return cardHints(x);if(x.m==='ADFGVX-style')return fracHints(x);if(x.m==='Polybius square')return polyHints(x);if(x.m==='Bifid (digits)')return bifHints(x);const n=c.length,ic=icv(c),m=x.m,d=x.d,dv=[];for(let i=2;i<=40;i++)if(n%i===0)dv.push(i);
+function mkHints(x,c){if(x.m==='Playing cards')return cardHints(x);if(x.m==='ADFGVX-style')return fracHints(x);if(x.m==='Polybius square')return polyHints(x);if(x.m==='Bifid (digits)')return bifHints(x);if(x.m==='Bifid (letters)')return bifLetHints(x);const n=c.length,ic=icv(c),m=x.m,d=x.d,dv=[];for(let i=2;i<=40;i++)if(n%i===0)dv.push(i);
 const rv=/^reversed/.test(d)?' The text has also been written backwards, so read it from the end first.':'';
 const H=[{t:'Start by counting. Ignoring spaces, the message has <b>'+n+'</b> letters.'+(dv.length?' That divides exactly by '+dv.join(', ')+'. Remember this.':'')},
 {t:'Work out the <b>index of coincidence</b> (IC): the chance that two letters picked at random are the same. Yours is <b>'+ic.toFixed(3)+'</b>. English is about 0.066 and random letters about 0.038. '+(ic>.058?'Yours is close to English, so every letter is treated the same way: either <i>rearranged</i> (transposition) or swapped one-for-one for another letter (simple substitution).':'Yours is well below English, so the letters have probably been <i>swapped</i> for others, using more than one alphabet.')},
@@ -462,6 +498,7 @@ if(m==='Caesar shift'){M=[{t:'Does the frequency chart look like English with th
 else if(m==='Atbash'){M=[{t:'Each letter has been swapped with its mirror image in the alphabet (A with Z, B with Y and so on). This is the <b>Atbash</b> cipher.'+rv,xl:1}];K='Replace each letter with its mirror image: A↔Z, B↔Y, C↔X…'}
 else if(m==='Affine'){M=[{t:'Each letter x became (a × x + b) mod 26 for two secret numbers. This is an <b>affine</b> cipher. The '+A_('affine-cipher-tool/','Affine cipher tool')+' will test values for you.'+rv,xl:1}];K='The values are <b>'+num(/(a=\d+, b=\d+)/,d)+'</b>.'}
 else if(m==='Vigenère'){const k=num(/“([A-Z]+)”/,d);M=[{t:'A flat IC means the text is hidden behind a <b>repeating keyword</b> (a Vigenère cipher): each letter is shifted by a different amount, but the pattern repeats. Try the IC of every 2nd letter, every 3rd and so on. It jumps towards 0.066 at the right length.'+rv,xl:1},{t:'The keyword is <b>'+k.length+'</b> letters long. Split the text into '+k.length+' columns. Each column is just a Caesar shift, so find the most common letter in each one and guess that it is E.'},{t:'The first letter of the keyword is <b>'+k[0]+'</b>.'}];K='The keyword is <b>'+k+'</b>.'}
+else if(m==='Beaufort'){const k=num(/“([A-Z]+)”/,d);M=[{t:'A flat IC means the text is hidden behind a <b>repeating keyword</b>. Take every 2nd letter, every 3rd and so on and work out the IC of each group. It jumps towards 0.066 at the right keyword length.'+rv},{t:'The keyword is <b>'+k.length+'</b> letters long. Split the text into '+k.length+' columns. Each column uses one alphabet, but frequency analysis on a plain Caesar shift gives nonsense, because the alphabet runs <i>backwards</i>.'},{t:'This is a <b>Beaufort cipher</b>: each letter is the keyword letter minus the plaintext letter, not plus it. To undo it, take the keyword letter minus the ciphertext letter. The same step also encrypts.'},{t:'The first letter of the keyword is <b>'+k[0]+'</b>.'}];K='The keyword is <b>'+k+'</b>.'}
 else if(m==='Block permutation'){const q=/(\d+)-letter blocks, (?:no reversal|reverse block (\d+) of every (\d+)), key ([\d-]+)/.exec(d)||[],k=q[1];M=[{t:'The letter frequencies are normal but the text is gibberish, so this is a <b>transposition</b>: letters moved around, not replaced. Try cutting the text into equal blocks using one of the factors of the length.'},{t:'The text is cut into blocks of <b>'+k+'</b> letters.'}];
 if(q[3])M.push({t:'Some blocks are written backwards: block number <b>'+q[2]+'</b> in every group of <b>'+q[3]+'</b>. Undo that first.'});
 M.push({t:'Then every block is scrambled in exactly the same way. The key is a list of '+k+' numbers, each saying which position of the block to pick next. Try keys in the helper: when the first block starts to read as English, you are close.',xl:1});K='The key is <b>'+q[4]+'</b>.'}
@@ -476,7 +513,7 @@ else if(m==='Progressive shift'){const q=/start shift (\d+), \+(\d+)/.exec(d)||[
 else M=[{t:'No standard cipher fits strongly. Look for repeated letter groups and compare frequencies with English.'}];
 const cr=x.s.t.filter(q=>q[1]).slice(0,4).map(q=>q[0].toLowerCase()).join(' ');
 return H.concat(M,cr?[{t:'The message begins: “<b>'+cr+'</b>…”. Use these words to check your attempt.'}]:[],K?[{t:K}]:[])}
-function typeName(x){const M={'Caesar shift':'Caesar shift (substitution)','Atbash':'Atbash (substitution)','Affine':'Affine (substitution)','Vigenère':'Vigenère (repeating keyword, substitution)','Progressive shift':'Progressive shift, Trithemius-style (substitution)','Block permutation':'Block transposition','Grid transposition':'Grid transposition','Keyed columnar transposition':'Keyed columnar transposition','Rail fence':'Rail fence (transposition)','Substitution':'Simple substitution','Playing cards':'Playing-card cipher (two interleaved substitutions on grid positions)','ADFGVX-style':'ADFGVX-style (fractionation, transposition and substitution)','Polybius square':'Polybius square (digit pairs, substitution)','Bifid (digits)':'Bifid cipher, written as digits (fractionation and substitution)','No cipher':'No cipher: the text is already readable'};return M[x.m]||x.m}
+function typeName(x){const M={'Caesar shift':'Caesar shift (substitution)','Atbash':'Atbash (substitution)','Affine':'Affine (substitution)','Vigenère':'Vigenère (repeating keyword, substitution)','Beaufort':'Beaufort (repeating keyword, reversed alphabet, substitution)','Bifid (letters)':'Bifid cipher, written as letters (fractionation and substitution)','Progressive shift':'Progressive shift, Trithemius-style (substitution)','Block permutation':'Block transposition','Grid transposition':'Grid transposition','Keyed columnar transposition':'Keyed columnar transposition','Rail fence':'Rail fence (transposition)','Substitution':'Simple substitution','Playing cards':'Playing-card cipher (two interleaved substitutions on grid positions)','ADFGVX-style':'ADFGVX-style (fractionation, transposition and substitution)','Polybius square':'Polybius square (digit pairs, substitution)','Bifid (digits)':'Bifid cipher, written as digits (fractionation and substitution)','No cipher':'No cipher: the text is already readable'};return M[x.m]||x.m}
 function clueCard(x){const res=$('res');if(!CL||CL.x!==x){CL={x,h:mkHints(x,CIPHERC)};CN=0}
 const cf=confOf(x),d=document.createElement('div');d.className='card best';
 d.innerHTML='<p>The app has decoded the message with about <b>'+cf+'%</b> confidence.'+(cf<50?' That is low, so treat the clues with care.':' Work through the clues to find out how.')+'</p>'+(($('tt')&&$('tt').checked)?'<p><b>Cipher type:</b> '+typeName(x)+'</p>':'')+'<div class="head"><b>Clues</b><span class="note">'+CN+' of '+CL.h.length+' revealed</span></div><ol class="clues">'+CL.h.slice(0,CN).map(h=>'<li>'+h.t+(h.xl?' <button class="ghost" data-xl="1">Download Excel helper</button> <button class="ghost" data-bt="1">Build your own tool</button>':h.bt?' <button class="ghost" data-bt="1">Build your own tool</button>':'')+(h.fq?' <button class="ghost" data-bt="freq">Build your own frequency tool</button>':'')+'</li>').join('')+'</ol><p></p>';
