@@ -156,6 +156,8 @@ if(s>bs){bs=s;best=p.slice()}}return best}
 const tick=()=>new Promise(r=>setTimeout(r,0));
 /* ---------- Binary input (0s and 1s) ---------- */
 let BIN=null;
+function INP(){const v=$('in').value;return BIN&&BIN.src===v?BIN.text:v}
+function binNote(){const el=document.createElement('details');el.style.cssText='margin:8px 0';el.innerHTML='<summary>Your binary was decoded as '+escH(BIN.kind)+': '+BIN.text.replace(/ /g,'').length+' characters (click to see them)</summary><textarea readonly style="width:100%;min-height:90px;font-family:monospace">'+escH(BIN.text)+'</textarea>';return el}
 const ITA2L={'00011':'A','11001':'B','01110':'C','01001':'D','00001':'E','01101':'F','11010':'G','10100':'H','00110':'I','01011':'J','01111':'K','10010':'L','11100':'M','01100':'N','11000':'O','10110':'P','10111':'Q','01010':'R','00101':'S','10000':'T','00111':'U','11110':'V','10011':'W','11101':'X','10101':'Y','10001':'Z'};
 const ITA2F={'10111':'1','10011':'2','00001':'3','01010':'4','10000':'5','10101':'6','00111':'7','00110':'8','11000':'9','10110':'0'};
 function binEntropy(s){const c={};for(const ch of s)c[ch]=(c[ch]||0)+1;return-Object.values(c).reduce((a,v)=>a+v/s.length*Math.log2(v/s.length),0)}
@@ -199,10 +201,10 @@ return[{t:'<b>Step 1: look at the symbols.</b> The message has <b>'+n+'</b> char
 {t:'<b>Putting the key to work.</b> Here are the first 10 letters of your message, decoded with the grid. Find the row, then the column:'+ctGrid([''].concat([...Array(10).keys()].map(i=>i+1)),[['Row'].concat([...Array(10).keys()].map(i=>a[i])),['Column'].concat([...Array(10).keys()].map(i=>b[i])),['Letter'].concat(Array.from(x.a).slice(0,10).map(LCh))])+'These letters read <b>'+Array.from(x.a).slice(0,10).map(LCh).join('')+'</b>. The cipher ignored the spaces, so you add them back when you read it.'}]}
 
 async function run(){
-{const rawIn=$('in').value,bd=binDecode(rawIn);if(bd){BIN=bd;$('in').value=bd.text}else if(!(BIN&&rawIn===BIN.text))BIN=null}
-const c=Uint8Array.from((($('in').value||'').toUpperCase().replace(/[^A-Z]/g,'')),ch=>ch.charCodeAt(0)-65),n=c.length;
-const res=$('res'),st=$('status'),bar=$('bar'),go=$('go');res.innerHTML='';REV=false;CL=null;CN=0;CIPHERC=c;RAWT=$('in').value;
-if(n<40&&!parseFrac($('in').value)&&!parseDigits($('in').value)&&!parseDigitStream($('in').value)&&!parseSplit($('in').value)){st.textContent='Paste at least 40 letters so there is enough text to test.';return}
+{const rawIn=$('in').value,bd=binDecode(rawIn);if(bd){bd.src=rawIn;BIN=bd}else BIN=null}
+const c=Uint8Array.from(((INP()||'').toUpperCase().replace(/[^A-Z]/g,'')),ch=>ch.charCodeAt(0)-65),n=c.length;
+const res=$('res'),st=$('status'),bar=$('bar'),go=$('go');res.innerHTML='';REV=false;CL=null;CN=0;CIPHERC=c;RAWT=INP();
+if(n<40&&!parseFrac(INP())&&!parseDigits(INP())&&!parseDigitStream(INP())&&!parseSplit(INP())){st.textContent='Paste at least 40 letters so there is enough text to test.';return}
 go.disabled=true;bar.style.visibility='visible';
 const rs=+$('eff').value,mw=+$('mw').value,cands=[];
 const add=(m,d,a)=>cands.push({m,d,a,f:fit(a,800)});
@@ -223,13 +225,13 @@ for(let w=2;w<=mw;w++)jobs.push(['Keyed columnar, '+w+' columns',()=>{const p=cl
 const PAT=[[1,-1],[3,1],[2,1],[2,0],[3,0],[3,2],[4,1]];
 for(const[g,r]of PAT)for(let k=2;k<=Math.min(mw,12);k++)jobs.push(['Block permutation, size '+k+(g>1?' with reversals':''),()=>{const p=climb(q=>blkDec(c,k,q,g,r),k,rs);add('Block permutation',k+'-letter blocks, '+(g>1?'reverse block '+(r+1)+' of every '+g:'no reversal')+', key '+p.map(x=>x+1).join(k>9?'-':''),blkDec(c,k,p,g,r))}]);
 jobs.push(['As entered',()=>add('No cipher','text is already readable',c)]);
-if(icv(c)>.055)jobs.push(['Substitution (this can take a few seconds)',async()=>{cands.push(await solveSub($('in').value,c,rs))}]);
+if(icv(c)>.055)jobs.push(['Substitution (this can take a few seconds)',async()=>{cands.push(await solveSub(INP(),c,rs))}]);
 if(n>=200&&!c.includes(9)&&icv(c)<.058)jobs.push(['Bifid, written as letters (this can take up to ten seconds)',async()=>{cands.push(await solveBifidLetters(c,rs))}]);
-const dsm=parseDigitStream($('in').value);if(dsm){jobs.length=0;jobs.push(['Digit-square cipher (a few seconds)',async()=>{cands.push(await solveDigitStream(dsm,rs))}])}
-const pdg=parseDigits($('in').value);if(pdg){jobs.length=0;jobs.push(['Polybius-square cipher (a few seconds)',async()=>{cands.push(await solvePoly($('in').value,pdg,rs))}])}
-const fr=parseFrac($('in').value);if(fr&&!parseCards($('in').value)){jobs.length=0;jobs.push(['ADFGVX-style cipher (a few seconds)',async()=>{cands.push(await solveFrac(fr,rs))}])}
-const spl=parseSplit($('in').value);if(spl&&!dsm&&!pdg&&!fr){jobs.length=0;jobs.push(['Split-coordinate grid cipher (a few seconds)',async()=>{cands.push(await solveSplit(spl,rs))}])}
-const cd=parseCards($('in').value);if(cd){jobs.length=0;jobs.push(['Playing-card cipher (a few seconds)',async()=>{cands.push(await solveCards(cd,rs))}])}
+const dsm=parseDigitStream(INP());if(dsm){jobs.length=0;jobs.push(['Digit-square cipher (a few seconds)',async()=>{cands.push(await solveDigitStream(dsm,rs))}])}
+const pdg=parseDigits(INP());if(pdg){jobs.length=0;jobs.push(['Polybius-square cipher (a few seconds)',async()=>{cands.push(await solvePoly(INP(),pdg,rs))}])}
+const fr=parseFrac(INP());if(fr&&!parseCards(INP())){jobs.length=0;jobs.push(['ADFGVX-style cipher (a few seconds)',async()=>{cands.push(await solveFrac(fr,rs))}])}
+const spl=parseSplit(INP());if(spl&&!dsm&&!pdg&&!fr){jobs.length=0;jobs.push(['Split-coordinate grid cipher (a few seconds)',async()=>{cands.push(await solveSplit(spl,rs))}])}
+const cd=parseCards(INP());if(cd){jobs.length=0;jobs.push(['Playing-card cipher (a few seconds)',async()=>{cands.push(await solveCards(cd,rs))}])}
 for(let i=0;i<jobs.length;i++){st.textContent='Trying: '+jobs[i][0]+'…';bar.firstElementChild.style.width=(100*i/jobs.length)+'%';await tick();await jobs[i][1]()}
 st.textContent='Ranking results…';await tick();
 cands.sort((a,b)=>b.f-a.f);const seen=new Set(),top=[];
@@ -240,7 +242,7 @@ LAST=top;renderTop();
 const b=top[0];st.textContent=b.s.cov<.45?'No confident decode (about '+confOf(b)+'% confidence). The best guess is shown, but the cipher may need a method not covered here, or a wider grid.':'The app has decoded the message with about '+confOf(b)+'% confidence.'+($('st').checked?' Student mode is on: use the clues to find out how.':' Underlined text was not recognised; names can be added under Extra words, then press Apply words.');
 bar.firstElementChild.style.width='100%';go.disabled=false}
 let LAST=null;const PC=()=>$('pc').checked;
-function renderTop(){const top=LAST,res=$('res');res.innerHTML='';if($('st').checked&&!REV&&top.length){clueCard(top[0]);return}top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=x.sub?subFmt(x.sub):fmt(x.s.t,PC());
+function renderTop(){const top=LAST,res=$('res');res.innerHTML='';if(BIN&&!$('st').checked)res.appendChild(binNote());if($('st').checked&&!REV&&top.length){clueCard(top[0]);return}top.forEach((x,i)=>{const pc=Math.round(x.s.cov*100),cl=pc>=70?'high':pc>=45?'mid':'low',lab=pc>=70?'High':pc>=45?'Medium':'Low',[h,p]=x.sub?subFmt(x.sub):fmt(x.s.t,PC());
 const el=document.createElement(i?'details':'div');el.className='card'+(i?'':' best');
 const head='<div class="head"><b>'+(i?'':'Best match: ')+x.m+'</b><span class="conf '+cl+'">'+confOf(x)+'% confidence ('+pc+'% of letters form known words)</span></div><div class="det">'+x.d+'</div>';
 el.innerHTML=(i?'<summary>'+head+'</summary>':head)+'<div class="out" contenteditable="true" spellcheck="false">'+h+'</div><p><button class="ghost">Copy text</button></p>';
@@ -716,7 +718,7 @@ const st=$('status'),res=$('res'),ks=$('key').value.trim();
 const nums=(/[\s,\-]/.test(ks)?ks.split(/[\s,\-]+/):ks.split('')).map(Number),k=nums.length,p=nums.map(x=>x-1);
 if(k<2||p.slice().sort((a,b)=>a-b).some((v,i)=>v!==i)){st.textContent='The key must use each number from 1 to '+k+' exactly once.';return}
 const g=Math.max(1,+$('rg').value||1),r=(+$('rn').value||1)-1;
-const c=Uint8Array.from(($('in').value||'').toUpperCase().replace(/[^A-Z]/g,''),ch=>ch.charCodeAt(0)-65);
+const c=Uint8Array.from((INP()||'').toUpperCase().replace(/[^A-Z]/g,''),ch=>ch.charCodeAt(0)-65);
 if(c.length<k){st.textContent='Paste some text first.';return}
 let o;
 if(enc){o=Uint8Array.from(c);for(let b=0,i=0;b+k<=c.length;b+=k,i++){const blk=new Array(k);for(let j=0;j<k;j++)blk[p[j]]=c[b+j];if(g>1&&i%g===r)blk.reverse();for(let j=0;j<k;j++)o[b+j]=blk[j]}}
